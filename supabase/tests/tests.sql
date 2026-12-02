@@ -910,4 +910,16 @@ do $$ declare f uuid := gen_random_uuid(); s uuid := '00000000-0000-0000-0000-00
   -- ancienne saisie « frais » toujours acceptée (tablettes pas encore à jour)
   insert into livraisons (site_id, fournisseur_id, t_camion, t_frais, photo_bl, conforme, par) values (s, f, 3, 3.5, 'x', true, p);
 end $$;
+-- restaurant désactivé : ni tâches, ni relances, ni anomalies automatiques
+update auth.claims set jwt = null;
+do $$ declare s uuid := gen_random_uuid(); t uuid := gen_random_uuid(); n0 bigint; begin
+  insert into sites (id, nom, ville, actif) values (s, 'EN ATTENTE', 'NULLE PART', false);
+  insert into taches_modeles (site_id, type, titre, heure_limite) values (s, 'autre', 'Modèle en attente', '00:01');
+  insert into taches (id, site_id, type, titre, jour, echeance) values (t, s, 'autre', 'Oubliée', current_date - 2, now() - interval '2 days');
+  select count(*) into n0 from notifications where site_id = s;
+  perform generer_taches(current_date); perform escalader();
+  assert not exists (select 1 from taches where site_id = s and titre = 'Modèle en attente'), 'restaurant inactif : pas de tâche générée';
+  assert not exists (select 1 from anomalies where site_id = s), 'restaurant inactif : pas d''anomalie automatique';
+  assert (select count(*) from notifications where site_id = s) = n0, 'restaurant inactif : pas de relance';
+end $$;
 \echo TOUS_LES_TESTS_SQL_OK
