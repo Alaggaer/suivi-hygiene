@@ -922,4 +922,21 @@ do $$ declare s uuid := gen_random_uuid(); t uuid := gen_random_uuid(); n0 bigin
   assert not exists (select 1 from anomalies where site_id = s), 'restaurant inactif : pas d''anomalie automatique';
   assert (select count(*) from notifications where site_id = s) = n0, 'restaurant inactif : pas de relance';
 end $$;
+-- huile : test à la languette
+update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
+do $$ declare fr uuid; begin
+  select id into fr from friteuses where site_id = '00000000-0000-0000-0000-000000000001' limit 1;
+  insert into huiles (site_id, friteuse_id, polaires, methode, languette_ok, photo, par)
+    values ('00000000-0000-0000-0000-000000000001', fr, null, 'languette', true, '00000000-0000-0000-0000-000000000001/x.webp', '00000000-0000-0000-0000-0000000000a1');
+  begin
+    insert into huiles (site_id, friteuse_id, polaires, methode, languette_ok, par)
+      values ('00000000-0000-0000-0000-000000000001', fr, 18, 'languette', true, '00000000-0000-0000-0000-0000000000a1');
+    raise exception 'ÉCHEC : languette avec un %% de polaires';
+  exception when check_violation then null; end;
+  begin
+    insert into huiles (site_id, friteuse_id, polaires, methode, par)
+      values ('00000000-0000-0000-0000-000000000001', fr, null, 'languette', '00000000-0000-0000-0000-0000000000a1');
+    raise exception 'ÉCHEC : languette sans résultat';
+  exception when check_violation then null; end;
+end $$;
 \echo TOUS_LES_TESTS_SQL_OK

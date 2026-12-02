@@ -188,7 +188,7 @@ function Fiche({ api, etat, anomalies, onChange, maintenant }: { api: Api; etat:
   // Miniatures : liens temporaires vers les photos (bons de livraison, étiquettes).
   useEffect(() => {
     if (!p) return;
-    const chemins = [...p.livraisons.map((l) => l.photo_bl), ...p.produits.map((u) => u.photo)];
+    const chemins = [...p.livraisons.map((l) => l.photo_bl), ...p.produits.map((u) => u.photo), ...p.huiles.flatMap((h) => (h.photo ? [h.photo] : []))];
     let fini = false;
     Promise.all(chemins.map((c) => api.urlPhoto(c).then((u) => [c, u] as const).catch(() => null)))
       .then((r) => { if (!fini) setUrls(Object.fromEntries(r.filter(Boolean) as (readonly [string, string])[])); });
@@ -269,15 +269,18 @@ function Fiche({ api, etat, anomalies, onChange, maintenant }: { api: Api; etat:
                 <h2>Huile <button className="lien ecran-seul s3-oubli" onClick={() => setRattraper("huile")}>+ Mesure oubliée</button></h2>
                 {!p.huiles.length ? <p className="hint">Aucune mesure ce jour.</p> : (
                   <div className="s3-friteuses">{p.huiles.map((h, i) => {
-                    const v = h.correction ? h.correction.valeur : h.polaires, cls = h.non_utilisee ? "none" : v === null ? "none" : v >= 25 ? "bad" : v >= 20 ? "warn" : "ok";
+                    const v = h.correction ? h.correction.valeur : h.polaires, languette = h.methode === "languette";
+                    const cls = h.non_utilisee ? "none" : languette ? (h.languette_ok ? "ok" : "bad") : v === null ? "none" : v >= 25 ? "bad" : v >= 20 ? "warn" : "ok";
                     return (
                       <div key={i} className="s3-friteuse">
-                        <div className="s3-friteuse-tete"><b>{h.friteuse}</b><b className={cls === "bad" || cls === "warn" ? `t-${cls}` : ""}>{h.non_utilisee ? "—" : v === null ? "—" : `${v.toLocaleString("fr-FR")} %`}</b></div>
-                        <div className="s3-jauge"><span className={cls} style={{ width: `${Math.min(100, ((v ?? 0) / 25) * 100)}%` }} /></div>
+                        <div className="s3-friteuse-tete"><b>{h.friteuse}</b><b className={cls === "bad" || cls === "warn" ? `t-${cls}` : ""}>{h.non_utilisee ? "—" : languette ? (h.languette_ok ? "Languette bonne" : "Languette : à changer") : v === null ? "—" : `${v.toLocaleString("fr-FR")} %`}</b></div>
+                        {!languette && <div className="s3-jauge"><span className={cls} style={{ width: `${Math.min(100, ((v ?? 0) / 25) * 100)}%` }} /></div>}
+                        {h.photo && <button className="s3-vignette" onClick={() => urls[h.photo!] && setPhoto(urls[h.photo!])} aria-label={`Languette ${h.friteuse}`}>
+                          {urls[h.photo] ? <img src={urls[h.photo]} alt="" /> : <span>Photo</span>}</button>}
                         <div className="hint">{h.non_utilisee ? "non utilisée" : [h.filtrage && "filtrée", h.changement && "huile changée"].filter(Boolean).join(" · ") || "mesurée"} · {heure(h.at)}<Recu at={h.at} recu={h.recu_at} /> · {h.par}</div>
                         {h.rattrapage && <div className="corr">Saisie après coup par le siège : « {h.rattrapage} »</div>}
                         {h.correction && <div><s className="hint">{h.polaires === null ? "—" : `${h.polaires.toLocaleString("fr-FR")} %`}</s> <Corr c={h.correction} /></div>}
-                        {!h.non_utilisee && <button className="lien ecran-seul" onClick={() => setACorriger({ table: "huiles", id: h.id, libelle: `${h.friteuse} · ${h.polaires ?? "—"} % à ${heure(h.at)}`, unite: "%", bornes: BORNES_HUILE })}>Corriger</button>}
+                        {!h.non_utilisee && !languette && <button className="lien ecran-seul" onClick={() => setACorriger({ table: "huiles", id: h.id, libelle: `${h.friteuse} · ${h.polaires ?? "—"} % à ${heure(h.at)}`, unite: "%", bornes: BORNES_HUILE })}>Corriger</button>}
                       </div>
                     );
                   })}</div>

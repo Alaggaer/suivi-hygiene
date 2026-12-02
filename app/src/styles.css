@@ -42,7 +42,7 @@ main{flex:1;overflow:auto;padding:18px}
 .panel h2{font-size:28px;margin-bottom:10px;display:flex;align-items:baseline;gap:12px}
 .panel h2 small{font-family:var(--body);font-size:15px;color:var(--muted);font-weight:400}
 .tasks{display:flex;flex-direction:column;gap:10px}
-.task{display:grid;grid-template-columns:8px 1fr auto;gap:14px;align-items:center;padding:14px 16px 14px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:left;width:100%}
+.task{display:grid;grid-template-columns:8px auto 1fr auto;gap:14px;align-items:center;padding:14px 16px 14px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:left;width:100%}
 .task .stripe{align-self:stretch;border-radius:12px 0 0 12px;background:var(--line)}
 .task .t{font-weight:700;font-size:19px}
 .task .s{color:var(--muted);font-size:15px}
@@ -505,3 +505,19 @@ tr.corrigee td{background:#fbf7ec}
 .cl-doc{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .cl-doc.retard{border-color:#c62828}
 .cl-titre{background:none;border:0;padding:0;text-align:left;font:inherit;cursor:pointer;color:inherit}
+
+/* Accueil : icônes (déc. 2026) */
+.act-ico{position:absolute;top:14px;left:16px;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.act.main .act-ico{background:rgba(255,255,255,.18);color:#fff}
+.act.alert .act-ico{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.act.main.large .act-ico,.act.alert.large .act-ico{top:50%;transform:translateY(-50%)}
+.act.main.large,.act.alert.large{padding-left:84px}
+.act.main:not(.large){padding-top:76px}
+.act-ico svg,.act.petit svg,.panel h2 svg,.task-ico svg{position:static}
+.act.petit{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}
+.act.petit svg{width:22px;height:22px;flex:none;color:var(--accent)}
+.act.discret svg{color:var(--muted)}
+.panel h2 svg{vertical-align:-3px;color:var(--accent);margin-right:2px}
+.task-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);flex:none;align-self:center}
+.task.faite .task-ico{background:transparent;color:var(--muted)}
+.task.retard .task-ico{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}

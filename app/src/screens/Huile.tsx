@@ -2,11 +2,16 @@ import { useEffect, useState } from "react";
 import type { EtatFriteuse, Friteuse, SeuilsHuile, Tache } from "../types";
 import { nouvelId, useContexte, useEnregistrer } from "../contexte";
 import { PaveNumerique, pct, useToast } from "../ui/outils";
-import { BORNES_HUILE, etatAvecEnAttente, JOURS_HUILE_MAX, jourHuile, niveauAgeHuile, niveauHuile } from "../logique";
+import { ChampPhoto } from "../ui/Photo";
+import { BORNES_HUILE, cheminPhoto, etatAvecEnAttente, JOURS_HUILE_MAX, jourHuile, niveauAgeHuile, niveauHuile } from "../logique";
 import type { Entree } from "../hors-ligne/stockage";
 
 /** Après chaque mesure, une réponse obligatoire : huile filtrée, huile changée, ou (si elle doit être changée) changement avant le service. */
 type Decision = "filtree" | "changee" | "plus-tard";
+/** Deux façons de tester l'huile : testeur de polarité (%) ou languette (bandelette qu'on compare au nuancier). Mémorisé sur la tablette. */
+type Methode = "sonde" | "languette";
+const CLE_METHODE = "suivi-hygiene:huile-methode";
+const methodeMemorisee = (): Methode => { try { return localStorage.getItem(CLE_METHODE) === "languette" ? "languette" : "sonde"; } catch { return "sonde"; } };
 
 /**
  * Mesure de l'huile, friteuse par friteuse :
@@ -16,8 +21,13 @@ type Decision = "filtree" | "changee" | "plus-tard";
  */
 export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini: () => void; enAttente?: Entree[] }) {
   const toast = useToast();
-  const { api } = useContexte();
+  const { api, site } = useContexte();
   const enregistrer = useEnregistrer();
+  const [methode, setMethodeEtat] = useState<Methode>(methodeMemorisee);
+  const setMethode = (m: Methode) => { setMethodeEtat(m); try { localStorage.setItem(CLE_METHODE, m); } catch { /* indisponible */ } };
+  const [lang, setLang] = useState<Record<string, boolean>>({});   // languette : true = bonne, false = à changer
+  const [photos, setPhotos] = useState<Record<string, Blob>>({});
+  const demo = api.mode === "demo";
   const [friteuses, setFriteuses] = useState<Friteuse[]>([]);
   const [seuils, setSeuils] = useState<SeuilsHuile>({ orange: 20, rouge: 25 });
   const [etat, setEtat] = useState<Record<string, EtatFriteuse>>({});
@@ -42,11 +52,13 @@ export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini
   const max = seuils.jours_max ?? JOURS_HUILE_MAX;
   const dejaFaite = (f: Friteuse) => !!etat[f.id]?.aujourd_hui_at;
   const aFaire = friteuses.filter((f) => !dejaFaite(f));
-  const saisie = (f: Friteuse) => vals[f.id] !== undefined || !!eteinte[f.id];
+  const mesuree = (f: Friteuse) => (methode === "sonde" ? vals[f.id] !== undefined : lang[f.id] !== undefined);
+  const saisie = (f: Friteuse) => mesuree(f) || !!eteinte[f.id];
   /** Raison d'un changement obligatoire, ou null. */
   const obligation = (f: Friteuse): string | null => {
-    if (vals[f.id] === undefined) return null;
-    if (niveauHuile(vals[f.id], seuils) === "bad") return `${pct(vals[f.id])} de composés polaires`;
+    if (!mesuree(f)) return null;
+    if (methode === "languette" && lang[f.id] === false) return "la languette indique une huile à changer";
+    if (methode === "sonde" && niveauHuile(vals[f.id], seuils) === "bad") return `${pct(vals[f.id])} de composés polaires`;
     if (niveauAgeHuile(jourHuile(etat[f.id]), max) === "bad") return `huile utilisée depuis ${jourHuile(etat[f.id])} jours (max ${max})`;
     return null;
   };
@@ -58,7 +70,7 @@ export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini
     const invalides = friteuses.filter((f) => dec[f.id] && ((obligation(f) && dec[f.id] === "filtree") || (!obligation(f) && dec[f.id] === "plus-tard")));
     if (invalides.length) setDec((d) => { const n = { ...d }; invalides.forEach((f) => delete n[f.id]); return n; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vals, eteinte]);
+  }, [vals, lang, methode, eteinte]);
   const decisionOk = (f: Friteuse) => !!eteinte[f.id]
     || (!!dec[f.id] && !(obligation(f) && dec[f.id] === "filtree") && !(!obligation(f) && dec[f.id] === "plus-tard"));
   const decisionsOk = saisies.every(decisionOk);
@@ -67,12 +79,19 @@ export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini
   async function valider() {
     setEnvoi(true); setErreur(null);
     try {
-      const lignes = saisies.map((f) => eteinte[f.id]
-        ? { id: nouvelId(), friteuse_id: f.id, polaires: null, filtrage: false, changement: false, non_utilisee: true }
-        : { id: nouvelId(), friteuse_id: f.id, polaires: vals[f.id], filtrage: dec[f.id] === "filtree",
-            changement: dec[f.id] === "changee", litres: dec[f.id] === "changee" ? f.litres : undefined });
+      const maintenant = Date.now();
+      const aEnvoyer: { chemin: string; blob: Blob }[] = [];
+      const lignes = saisies.map((f) => {
+        if (eteinte[f.id]) return { id: nouvelId(), friteuse_id: f.id, polaires: null, filtrage: false, changement: false, non_utilisee: true };
+        const commun = { id: nouvelId(), friteuse_id: f.id, filtrage: dec[f.id] === "filtree",
+          changement: dec[f.id] === "changee", litres: dec[f.id] === "changee" ? f.litres : undefined };
+        if (methode === "sonde") return { ...commun, polaires: vals[f.id] };
+        const ph = photos[f.id] ? { chemin: cheminPhoto(site.id, nouvelId(), maintenant), blob: photos[f.id] } : null;
+        if (ph) aEnvoyer.push(ph);
+        return { ...commun, polaires: null, methode: "languette" as const, languette_ok: lang[f.id], photo: ph?.chemin };
+      });
       // La tâche n'est close que lorsque toutes les friteuses ont été faites aujourd'hui.
-      await enregistrer({ type: "huile", tache_id: restantes.length ? undefined : tache?.id, lignes });
+      await enregistrer({ type: "huile", tache_id: restantes.length ? undefined : tache?.id, lignes }, aEnvoyer);
       const anomalies = saisies.filter((f) => dec[f.id] === "plus-tard").map((f) => ({
         id: nouvelId(), source: "huile", categorie: "Huile", gravite: "majeure" as const,
         titre: `${f.nom} : ${obligation(f)} · changement à faire avant le service`,
@@ -96,8 +115,14 @@ export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini
   return (
     <div className="screen">
       <button className="back" onClick={onFini}>← Retour</button>
-      <h1>Mesure de l'huile</h1>
-      <p className="hint">Plongez le testeur de polarité dans chaque friteuse et tapez le % affiché. Vous pouvez valider les friteuses au fur et à mesure.</p>
+      <h1>Contrôle de l'huile</h1>
+      <div className="opts" role="group" aria-label="Méthode de test">
+        <button className={`opt ${methode === "languette" ? "sel" : ""}`} onClick={() => setMethode("languette")}>Languette</button>
+        <button className={`opt ${methode === "sonde" ? "sel" : ""}`} onClick={() => setMethode("sonde")}>Testeur (%)</button>
+      </div>
+      <p className="hint">{methode === "languette"
+        ? "Trempez une languette dans chaque friteuse, comparez-la au nuancier et prenez-la en photo. Vous pouvez valider les friteuses au fur et à mesure."
+        : "Plongez le testeur de polarité dans chaque friteuse et tapez le % affiché. Vous pouvez valider les friteuses au fur et à mesure."}</p>
       <div className="rows">
         {friteuses.map((f) => {
           const e = etat[f.id];
@@ -106,12 +131,14 @@ export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini
             return (
               <div key={f.id} className="row fait">
                 <span><span className="n">{f.nom}</span><br /><span className="seuil">Faite à {h}</span></span>
-                <span className="pill ok">{e!.aujourd_hui_non_utilisee ? "Non utilisée aujourd'hui" : `${pct(e!.aujourd_hui_polaires ?? 0)} · jour ${Math.max(1, e!.jours_utilisation)}/${max}`}</span>
+                <span className="pill ok">{e!.aujourd_hui_non_utilisee ? "Non utilisée aujourd'hui"
+                  : `${e!.aujourd_hui_polaires === null ? "Testée" : pct(e!.aujourd_hui_polaires)} · jour ${Math.max(1, e!.jours_utilisation)}/${max}`}</span>
               </div>
             );
           }
           const off = !!eteinte[f.id];
-          const v = vals[f.id], a = v !== undefined, n = a ? niveauHuile(v, seuils) : "none";
+          const v = vals[f.id], a = mesuree(f);
+          const n = !a ? "none" : methode === "languette" ? (lang[f.id] ? "ok" : "bad") : niveauHuile(v, seuils);
           const jour = jourHuile(e), age = niveauAgeHuile(jour, max);
           const oblig = obligation(f);
           const cls = off ? "off" : oblig ? "bad" : (n === "warn" || age !== "ok") ? "warn" : "";
@@ -132,7 +159,14 @@ export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini
               {off ? <span className="pill none">Non utilisée aujourd'hui</span>
                 : a && n !== "bad" && age === "bad" ? <span className="pill bad">Trop vieille · à changer</span>
                 : <span className={`pill ${n}`}>{LIB[n]}</span>}
-              {!off && <button className={`val num ${a ? "filled" : ""}`} onClick={() => setPave(f)}>{a ? pct(v) : "Saisir"}</button>}
+              {!off && methode === "sonde" && <button className={`val num ${a ? "filled" : ""}`} onClick={() => setPave(f)}>{a ? pct(v) : "Saisir"}</button>}
+              {!off && methode === "languette" && (
+                <div className="fix" style={{ borderTopColor: "var(--line)" }}>
+                  <button className={`opt ${lang[f.id] === true ? "sel" : ""}`} onClick={() => setLang({ ...lang, [f.id]: true })}>Languette bonne</button>
+                  <button className={`opt ${lang[f.id] === false ? "sel bad" : ""}`} onClick={() => setLang({ ...lang, [f.id]: false })}>Languette : à changer</button>
+                  {a && <ChampPhoto texte="Photo de la languette (conseillée)" photo={photos[f.id] ?? null} onPhoto={(b) => setPhotos({ ...photos, [f.id]: b })} demo={demo} />}
+                </div>
+              )}
               {a && (
                 <div className="fix" style={{ borderTopColor: "var(--line)" }}>
                   {oblig ? <p>Changement obligatoire avant le service : {oblig}.</p>
