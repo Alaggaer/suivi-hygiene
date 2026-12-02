@@ -241,7 +241,11 @@ export function supabaseApi(url: string, cleAnon: string): Api {
     async fournisseursGestion() { return ok(await sb.from("fournisseurs").select("id, nom, viande, produits, familles, jours_livraison, actif").order("nom")) as FournisseurGestion[]; },
     async siegeEnregistrer(table, ligne) {
       const { id, ...reste } = ligne as { id?: string };
-      verifier(id ? await sb.from(table).update(reste).eq("id", id) : await sb.from(table).insert(reste));
+      if (!id) { verifier(await sb.from(table).insert(reste)); return; }
+      // Une modification qui ne touche aucune ligne (droits, session, ligne disparue) ne doit pas s'afficher « Enregistré ».
+      const r = await sb.from(table).update(reste).eq("id", id).select("id");
+      verifier(r);
+      if (!r.data?.length) throw new Error("Rien n'a été enregistré (session expirée ou droits insuffisants) : rechargez la page et réessayez.");
     },
     async siegeCreerRestaurant(nom, ville, ouverture, serviceSoir) {
       return ok(await sb.rpc("siege_creer_restaurant", { p_nom: nom, p_ville: ville, p_ouverture: ouverture, p_service_soir: serviceSoir })) as string;
