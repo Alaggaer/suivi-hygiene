@@ -15,7 +15,7 @@ const deg = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toL
 const LIB_JOUR = (d: number) => d === 0 ? "Aujourd'hui" : d === 1 ? "Hier"
   : new Date(`${jourIso(d)}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
-interface Ligne { at: string; quoi: string; detail: string; valeur?: string; bad?: boolean; enCours?: boolean; par: string; photo?: string | null; note?: string | null }
+export interface Ligne { at: string; quoi: string; detail: string; valeur?: string; bad?: boolean; enCours?: boolean; par: string; photo?: string | null; note?: string | null }
 
 export function journal(p: Preuves): Ligne[] {
   const l: Ligne[] = [];

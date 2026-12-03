@@ -296,6 +296,8 @@ export interface Api {
   preuvesJour(siteId: string, jour: string): Promise<Preuves>;
   /** En ligne seulement : le chef voit sur la tablette ce que l'équipe de son site a saisi (7 derniers jours). */
   saisiesJour(jour: string): Promise<Preuves>;
+  /** En ligne seulement : mode contrôle, les preuves du site jour par jour sur une période (93 jours au plus). */
+  controlePeriode(debut: string, fin: string): Promise<{ jour: string; preuves: Preuves }[]>;
   /** Le siège corrige une saisie erronée : motif obligatoire, valeur corrigée facultative (absente = saisie annulée). */
   siegeCorriger(table: TableCorrigeable, id: string, motif: string, valeur: number | null): Promise<void>;
   /** Équipements d'un restaurant (pour le rattrapage siège). */

@@ -594,3 +594,27 @@ tr.corrigee td{background:#fbf7ec}
 .nv-boite ul{margin:0 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:17px;line-height:1.4}
 .nv-merci{color:#2e7d32;font-weight:600;margin:0 0 14px}
 .nv-boite .bigbtn{width:100%}
+
+/* Espace PMS · Contrôle (DDPP, audit) */
+.ctl-periode .opts{margin-bottom:10px}
+.ctl-dates{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.ctl-dates label{display:flex;align-items:center;gap:8px;font-weight:600}
+.ctl-dates .champ{width:auto}
+.ctl-entete h2{margin:14px 0 2px}
+.ctl-entete p{margin:0 0 8px;color:var(--muted)}
+.ctl-pdf{margin:6px 0 12px}
+.ctl-chiffres{display:flex;flex-wrap:wrap;gap:8px 26px;font-size:17px}
+.ctl-chap h3,.ctl-synthese h3{margin:0 0 4px}
+.ctl-liste{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+.ctl-liste .num{margin-right:6px;color:var(--muted)}
+.ctl-table{width:100%;border-collapse:collapse;margin:8px 0;font-size:15px}
+.ctl-table td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+.ctl-table tr.bad{background:#fdecea}
+.ctl-table td.num{white-space:nowrap}
+.t-ok{color:var(--ok,#2e7d32)}
+@media print{
+  .timers,.maj,.nv-fond,#toast{display:none !important}
+  .controle .card{break-inside:auto;border:1px solid #999;box-shadow:none}
+  .ctl-table{font-size:10pt}
+  .ctl-table tr{break-inside:avoid}
+}

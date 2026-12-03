@@ -259,3 +259,27 @@ def test_saisies_equipe_vues_par_le_chef(page):
         page.click(".se-jours button[aria-label='Jour précédent']")
     page.wait_for_selector(".se-journal li")
     assert page.locator(".se-jours button[aria-label='Jour précédent']").is_disabled()
+
+
+def test_mode_controle_periode_et_pdf(page):
+    """Contrôle DDPP : le chef affiche une période, chapitre par chapitre, les écarts d'abord ; lecture seule."""
+    ouvrir_pms(page)
+    page.click(".act:has-text('Contrôle (DDPP, audit)')")
+    page.wait_for_selector("h1:has-text('Contrôle')")
+    page.click(".ctl-periode button:has-text('7 derniers jours')")
+    page.wait_for_selector(".ctl-entete:has-text('7 jours')")
+    temp = page.locator(".ctl-chap:has(h3:text-is('Températures des enceintes'))")
+    assert "écart" in temp.inner_text()
+    assert temp.locator(".ctl-table tr.bad").count() >= 7, "l'écart de chaque jour"
+    temp.locator("button:has-text('Voir toutes les saisies')").click()
+    assert temp.locator(".ctl-table tr").count() > temp.locator(".ctl-table tr.bad").count()
+    for t in ["Réception des marchandises", "Lutte contre les nuisibles", "Thermomètres et sondes", "Documents du PMS", "Traçabilité des modifications", "Tâches non faites"]:
+        assert page.locator(f".ctl-chap h3:text-is('{t}')").count() == 1, t
+    assert page.locator(".screen button:has-text('Corriger')").count() == 0
+    # Plus de 3 mois : refusé avant même d'appeler le serveur
+    page.fill(".ctl-dates input >> nth=0", "2026-01-01")
+    page.wait_for_selector(".ctl-periode .pill:has-text('3 mois au plus')")
+    assert page.locator(".ctl-dates button:has-text('Afficher')").is_disabled()
+    # PDF : la mise en page d'impression garde le dossier, sans les boutons
+    page.emulate_media(media="print")
+    assert page.locator(".ctl-pdf").is_hidden() and page.locator(".ctl-entete").is_visible()

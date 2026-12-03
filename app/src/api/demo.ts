@@ -491,6 +491,11 @@ export const demoApi: Api = {
     p.releves.sort((x, y) => x.at.localeCompare(y.at)); p.huiles.sort((x, y) => x.at.localeCompare(y.at));
     return attendre(p);
   },
+  controlePeriode: async (debut, fin) => {
+    const jours: string[] = [];
+    for (let d = new Date(`${debut}T12:00:00`); d <= new Date(`${fin}T12:00:00`); d.setDate(d.getDate() + 1)) jours.push(d.toLocaleDateString("sv-SE"));
+    return Promise.all(jours.map(async (jour) => ({ jour, preuves: await demoApi.saisiesJour(jour) })));
+  },
   saisiesJour: async (jour) => {
     const p = await demoApi.preuvesJour("demo", jour);
     const h = (hm: string) => `${jour}T${hm}:00+01:00`;

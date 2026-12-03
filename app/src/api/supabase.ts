@@ -133,6 +133,10 @@ export function supabaseApi(url: string, cleAnon: string): Api {
     async siegeChangerStatut(id, statut, commentaire) {
       verifier(await sb.rpc("siege_changer_statut", { p_anomalie: id, p_statut: statut, p_commentaire: commentaire ?? null }));
     },
+    async controlePeriode(debut, fin) {
+      const l = ok(await sb.rpc("controle_periode", { p_debut: debut, p_fin: fin })) as { jour: string; preuves: Preuves }[];
+      return l.map((j) => ({ jour: j.jour, preuves: normaliserPreuves(j.preuves) }));
+    },
     async saisiesJour(jour) { return normaliserPreuves(ok(await sb.rpc("saisies_jour", { p_jour: jour })) as Preuves); },
     async preuvesJour(siteId, jour) { return normaliserPreuves(ok(await sb.rpc("preuves_jour", { p_site: siteId, p_jour: jour })) as Preuves); },
     async siegeCorriger(table, id, motif, valeur) {

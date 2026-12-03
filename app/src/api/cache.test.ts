@@ -34,6 +34,7 @@ function faux(): Api & { reseau: boolean } {
     siegeEnregistrer: async () => {}, siegeCreerRestaurant: async () => "", employesSite: async () => [], siegeAjouterEmploye: async () => "",
     siegeNouveauPin: async () => "", siegeModifierEmploye: async () => {}, tablettes: async () => [], creerTablette: async () => {}, motDePasseTablette: async () => {}, historiqueSite: async () => [], siegeChangerStatut: async () => {}, urlPhoto: async () => "",
     preuvesJour: async () => ({ taches: [], releves: [], huiles: [], livraisons: [], produits: [], anomalies: [] }),
+    controlePeriode: async () => [],
     saisiesJour: async () => ({ taches: [], releves: [], huiles: [], livraisons: [], produits: [], anomalies: [] }),
   });
 }

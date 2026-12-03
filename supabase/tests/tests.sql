@@ -962,4 +962,18 @@ reset role; update auth.claims set jwt = null; set role tablette;
 do $$ begin perform saisies_jour((now() at time zone 'Europe/Paris')::date); raise exception 'ÉCHEC : sans compte tablette'; exception when insufficient_privilege then null; end $$;
 reset role;
 update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
+
+-- mode contrôle : période sur le site de la tablette, 3 mois au plus, jamais le futur, fonction interne fermée
+reset role; update auth.claims set jwt = '{"app_metadata":{"role":"tablette","site_id":"00000000-0000-0000-0000-000000000001"}}'; set role tablette;
+do $$ declare j jsonb; v_auj date := (now() at time zone 'Europe/Paris')::date; begin
+  j := controle_periode(v_auj - 6, v_auj);
+  assert jsonb_array_length(j) = 7, 'un élément par jour';
+  assert (j->6->>'jour')::date = v_auj and jsonb_array_length(j->6->'preuves'->'releves') > 0, 'le jour même avec ses relevés';
+  begin perform controle_periode(v_auj - 93, v_auj); raise exception 'ÉCHEC : plus de 3 mois'; exception when invalid_parameter_value then null; end;
+  begin perform controle_periode(v_auj, v_auj + 1); raise exception 'ÉCHEC : futur'; exception when invalid_parameter_value then null; end;
+  begin perform controle_periode(v_auj, v_auj - 1); raise exception 'ÉCHEC : fin avant début'; exception when invalid_parameter_value then null; end;
+  begin perform controle_site('00000000-0000-0000-0000-000000000002', v_auj, v_auj); raise exception 'ÉCHEC : controle_site appelable'; exception when insufficient_privilege then null; end;
+  perform controle_periode(v_auj - 92, v_auj);   -- 93 jours : accepté
+end $$;
+reset role; update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
 \echo TOUS_LES_TESTS_SQL_OK

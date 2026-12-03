@@ -9,8 +9,9 @@ import { ChampPhoto } from "../ui/Photo";
 import { useToast } from "../ui/outils";
 import { useDocument } from "./AlertesProduit";
 import { SaisiesEquipe } from "./SaisiesEquipe";
+import { Controle } from "./Controle";
 
-type Section = "equipe" | "actions" | RubriqueControle | "sondes" | "visites" | "documents";
+type Section = "controle" | "equipe" | "actions" | RubriqueControle | "sondes" | "visites" | "documents";
 const auj = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const date = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const PERIODE: Record<number, string> = { 1: "chaque mois", 2: "tous les 2 mois", 3: "tous les 3 mois", 6: "tous les 6 mois", 12: "chaque année", 24: "tous les 2 ans" };
@@ -41,6 +42,8 @@ export function EspacePms({ onFini }: { onFini: () => void }) {
   );
   // Au retour, relire ; et relire encore un peu après, le temps que les saisies faites à l'instant arrivent au serveur.
   const retour = () => { setSection(null); charger(); window.setTimeout(charger, 2500); };
+  if (section === "controle" && actions && controles && sondes && visites && classeur)
+    return <Controle pms={{ actions, controles, sondes, visites, classeur }} onRetour={retour} />;
   if (section === "equipe") return <SaisiesEquipe onRetour={retour} />;
   if (section === "actions" && actions) return <PlanAction actions={actions} setActions={setActions} onRetour={retour} />;
   if ((section === "entretien" || section === "nuisibles") && controles) return <Controles rubrique={section} controles={controles} setControles={setControles} onRetour={retour} />;
@@ -52,6 +55,7 @@ export function EspacePms({ onFini }: { onFini: () => void }) {
   const ouvertes = actions?.filter((x) => x.statut !== "verifiee") ?? [];
   const aFaire = (r: RubriqueControle) => controles?.filter((c) => c.rubrique === r && (c.etat === "retard" || c.etat === "jamais")).length ?? 0;
   const tuiles: { s: Section; titre: string; sous: string; alerte: number }[] = [
+    { s: "controle", titre: "Contrôle (DDPP, audit)", sous: "Les preuves du PMS sur une période, et le PDF", alerte: 0 },
     { s: "equipe", titre: "Saisies de l'équipe", sous: "Qui a saisi quoi, jour par jour (7 jours)", alerte: 0 },
     { s: "actions", titre: "Plan d'action", sous: actions ? `${ouvertes.length} en cours · ${ouvertes.filter((x) => actionEnRetard(x, a)).length} en retard` : "…",
       alerte: ouvertes.filter((x) => actionEnRetard(x, a) || (x.statut === "ouverte" && !x.echeance)).length },
