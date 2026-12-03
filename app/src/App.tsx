@@ -16,6 +16,9 @@ import { StocksMorts } from "./screens/StocksMorts";
 import { AlertesProduit, avecEnAttente } from "./screens/AlertesProduit";
 import { Nettoyage, ProduitsEntretien } from "./screens/Nettoyage";
 import { EspacePms } from "./screens/EspacePms";
+import { recharger as rechargerApp, useMiseAJourPrete } from "./miseAJour";
+import { aVoir, marquerVues, type Nouveaute } from "./nouveautes";
+import { Nouveautes } from "./ui/Nouveautes";
 import { prechargerFiches } from "./fiches";
 import { Produit } from "./screens/Produit";
 import { duree, hm, MIN, PaveNumerique, temp, useInactivite, useMaintenant, useToast } from "./ui/outils";
@@ -131,6 +134,12 @@ export default function App({ api, file }: { api: Api; file: FileEnvoi }) {
     if (p.id !== profil?.id) { setProfil(p); setEcran({ nom: "accueil" }); toast(`Bonjour ${p.nom}`); }
   };
 
+  // Nouvelle version prête : bandeau « Mettre à jour » sur l'accueil (jamais au milieu d'une saisie).
+  const majPrete = useMiseAJourPrete();
+  // « Quoi de neuf » : une fois par personne, à sa première identification après la mise à jour.
+  const [nouveautes, setNouveautes] = useState<Nouveaute[]>([]);
+  useEffect(() => { setNouveautes(profil && !enVeille ? aVoir(profil.id) : []); }, [profil, enVeille]);
+
   const { taches, anomalies } = useMemo(() => appliquerEnAttente(tachesServeur, anomaliesServeur, entrees), [tachesServeur, anomaliesServeur, entrees]);
 
   // Badge « Stocks morts » : produits à vérifier, moins ceux dont la réponse attend encore d'être envoyée.
@@ -184,11 +193,16 @@ export default function App({ api, file }: { api: Api; file: FileEnvoi }) {
       {site && (profil && !enVeille
         ? <Bandeau minuteurs={minuteurs.liste} retirer={minuteurs.retirer} />
         : <BandeauSansPersonne minuteurs={minuteurs.liste} />)}
+      {majPrete && profil && !enVeille && ecran.nom === "accueil" && (
+        <div className="maj" role="status"><span>Nouvelle version de l'app disponible</span>
+          <button className="opt" onClick={rechargerApp}>Mettre à jour</button></div>
+      )}
       <main id="main">
         {/* Même position dans l'arbre, veille ou non : la saisie cachée garde son état. */}
         <div style={{ display: enVeille ? "none" : "contents" }}>{corps}</div>
         {enVeille && profil && <Connexion api={api} reprise={profil} onConnecte={reprendre} />}
       </main>
+      {nouveautes.length > 0 && profil && <Nouveautes liste={nouveautes} onFermer={() => { marquerVues(profil.id); setNouveautes([]); }} />}
       {voirRefusees && <SaisiesRefusees entrees={entrees.filter((e) => e.statut === "bloquee")} onRelancer={(cle) => file.relancer(cle)}
         onAbandonner={(cle) => file.abandonner(cle)} peutAbandonner={!!profil && !enVeille && profil.role !== "equipe"} onFermer={() => setVoirRefusees(false)} />}
     </div>

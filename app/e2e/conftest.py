@@ -12,6 +12,9 @@ def page():
         pg = b.new_page(viewport={"width": 1280, "height": 800})
         erreurs = []
         pg.on("pageerror", lambda e: erreurs.append(str(e)))
+        # « Quoi de neuf » déjà vu par les profils de démo (sinon la fenêtre couvrirait chaque parcours).
+        pg.add_init_script("""if (!localStorage.getItem('suivi-hygiene:nouveautes-vues'))
+          localStorage.setItem('suivi-hygiene:nouveautes-vues', JSON.stringify({p1: '9999', p2: '9999', p3: '9999', p4: '9999'}));""")
         pg.goto(URL)
         yield pg
         b.close()
