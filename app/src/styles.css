@@ -565,3 +565,20 @@ tr.corrigee td{background:#fbf7ec}
 .rg-reprise span{flex:1}
 .rg .liv-pages .liv-page{width:120px;height:156px}
 @media (max-width:700px){.rg-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rg-ouinon{grid-template-columns:1fr}.rg-decisions{grid-template-columns:1fr}}
+
+/* Espace PMS · saisies de l'équipe */
+.se-jours{display:flex;align-items:center;gap:12px;margin:4px 0 12px}
+.se-jours b{flex:1;text-align:center;font-size:19px;text-transform:capitalize}
+.se-jours .opt{min-width:64px;font-size:24px}
+.se-resume{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:17px}
+.se-oubli{border-left:5px solid var(--bad,#c62828)}
+.se-oubli ul{margin:6px 0 0;padding-left:20px}
+.se-qui{margin:10px 0}
+.se-journal{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.se-journal li{display:flex;align-items:center;gap:12px;background:var(--card,#fff);border-radius:12px;padding:10px 14px;border-left:5px solid transparent}
+.se-journal li.bad{border-left-color:var(--bad,#c62828);background:#fdecea}
+.se-journal li.encours{border-left-color:#f9a825}
+.se-journal .num{min-width:48px}
+.se-txt{flex:1;line-height:1.35}
+.se-val{font-weight:700;white-space:nowrap}
+.se-photo{padding:8px 12px}

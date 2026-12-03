@@ -208,6 +208,8 @@ export interface Preuves {
     action: string | null; viande: boolean; origine_ok: boolean | null; photo_bl: string; photo_nc: string | null; range_at: string | null; par: string; at: string }[];
   produits: { recu_at?: string; famille: string; service: string; photo: string; par: string; at: string }[];
   anomalies: { titre: string; gravite: Gravite; statut: Anomalie["statut"]; at: string }[];
+  nettoyages?: { zone: string; element: string; photo: string | null; par: string; at: string }[];
+  minuteurs?: { type: "refroidissement" | "remise_temperature"; plat: string; t_debut: number; debut_at: string; t_fin: number | null; fin_at: string | null; conforme: boolean | null; action: string | null; par: string }[];
 }
 export interface FournisseurNC { fournisseur: string; livraisons: number; non_conformes: number }
 
@@ -292,6 +294,8 @@ export interface Api {
   /** Le siège traite ou vérifie une anomalie (en ligne uniquement, sous son propre profil). */
   siegeChangerStatut(id: string, statut: "traitee" | "verifiee", commentaire?: string): Promise<void>;
   preuvesJour(siteId: string, jour: string): Promise<Preuves>;
+  /** En ligne seulement : le chef voit sur la tablette ce que l'équipe de son site a saisi (7 derniers jours). */
+  saisiesJour(jour: string): Promise<Preuves>;
   /** Le siège corrige une saisie erronée : motif obligatoire, valeur corrigée facultative (absente = saisie annulée). */
   siegeCorriger(table: TableCorrigeable, id: string, motif: string, valeur: number | null): Promise<void>;
   /** Équipements d'un restaurant (pour le rattrapage siège). */

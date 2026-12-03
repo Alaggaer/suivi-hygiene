@@ -939,4 +939,27 @@ do $$ declare fr uuid; begin
     raise exception 'ÉCHEC : languette sans résultat';
   exception when check_violation then null; end;
 end $$;
+
+-- saisies de l'équipe vues par le chef sur la tablette : son site seulement, 7 derniers jours, lecture seule
+update auth.claims set jwt = '{"app_metadata":{"role":"tablette","site_id":"00000000-0000-0000-0000-000000000001"}}';
+set role tablette;
+do $$ declare j jsonb; v_auj date := (now() at time zone 'Europe/Paris')::date; begin
+  j := saisies_jour(v_auj);
+  assert jsonb_array_length(j->'releves') > 0, 'le chef voit les relevés du jour';
+  assert j ? 'nettoyages' and j ? 'minuteurs', 'nettoyage et minuteurs inclus';
+  assert (select bool_and(x->>'par' is not null) from jsonb_array_elements(j->'releves') x), 'qui a saisi';
+  begin perform saisies_jour(v_auj - 8); raise exception 'ÉCHEC : plus de 7 jours'; exception when invalid_parameter_value then null; end;
+  begin perform saisies_jour(v_auj + 1); raise exception 'ÉCHEC : jour futur'; exception when invalid_parameter_value then null; end;
+  begin perform preuves_jour('00000000-0000-0000-0000-000000000002', v_auj); raise exception 'ÉCHEC : preuves du siège ouvertes aux tablettes'; exception when insufficient_privilege then null; end;
+  begin perform preuves_site('00000000-0000-0000-0000-000000000002', v_auj); raise exception 'ÉCHEC : preuves_site appelable'; exception when insufficient_privilege then null; end;
+end $$;
+reset role; update auth.claims set jwt = '{"app_metadata":{"role":"tablette","site_id":"00000000-0000-0000-0000-000000000002"}}'; set role tablette;
+do $$ declare j jsonb; begin
+  j := saisies_jour((now() at time zone 'Europe/Paris')::date);
+  assert not exists (select 1 from jsonb_array_elements(j->'releves') x join releves r on r.id = (x->>'id')::uuid where r.site_id <> '00000000-0000-0000-0000-000000000002'), 'jamais les saisies d''un autre site';
+end $$;
+reset role; update auth.claims set jwt = null; set role tablette;
+do $$ begin perform saisies_jour((now() at time zone 'Europe/Paris')::date); raise exception 'ÉCHEC : sans compte tablette'; exception when insufficient_privilege then null; end $$;
+reset role;
+update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
 \echo TOUS_LES_TESTS_SQL_OK

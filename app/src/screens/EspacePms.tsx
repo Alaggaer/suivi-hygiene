@@ -8,8 +8,9 @@ import { actionEnRetard, cheminPhoto, clotureSiege, ETAT_CONTROLE, lectureConfor
 import { ChampPhoto } from "../ui/Photo";
 import { useToast } from "../ui/outils";
 import { useDocument } from "./AlertesProduit";
+import { SaisiesEquipe } from "./SaisiesEquipe";
 
-type Section = "actions" | RubriqueControle | "sondes" | "visites" | "documents";
+type Section = "equipe" | "actions" | RubriqueControle | "sondes" | "visites" | "documents";
 const auj = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const date = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const PERIODE: Record<number, string> = { 1: "chaque mois", 2: "tous les 2 mois", 3: "tous les 3 mois", 6: "tous les 6 mois", 12: "chaque année", 24: "tous les 2 ans" };
@@ -17,7 +18,7 @@ const Etat = ({ e }: { e: string }) => <span className={`pill ${ETAT_CONTROLE[e]
 
 /**
  * Espace PMS de la tablette, réservé au chef et au responsable de site :
- * plan d'action, entretien technique, nuisibles (3D), sondes et thermomètres.
+ * saisies de l'équipe, plan d'action, entretien technique, nuisibles (3D), sondes et thermomètres.
  */
 export function EspacePms({ onFini }: { onFini: () => void }) {
   const { api, site, profil } = useContexte();
@@ -40,6 +41,7 @@ export function EspacePms({ onFini }: { onFini: () => void }) {
   );
   // Au retour, relire ; et relire encore un peu après, le temps que les saisies faites à l'instant arrivent au serveur.
   const retour = () => { setSection(null); charger(); window.setTimeout(charger, 2500); };
+  if (section === "equipe") return <SaisiesEquipe onRetour={retour} />;
   if (section === "actions" && actions) return <PlanAction actions={actions} setActions={setActions} onRetour={retour} />;
   if ((section === "entretien" || section === "nuisibles") && controles) return <Controles rubrique={section} controles={controles} setControles={setControles} onRetour={retour} />;
   if (section === "documents" && classeur) return <DocumentsTablette classeur={classeur} recharger={() => api.documentsSite(site.id).then(setClasseur)} onRetour={retour} />;
@@ -50,6 +52,7 @@ export function EspacePms({ onFini }: { onFini: () => void }) {
   const ouvertes = actions?.filter((x) => x.statut !== "verifiee") ?? [];
   const aFaire = (r: RubriqueControle) => controles?.filter((c) => c.rubrique === r && (c.etat === "retard" || c.etat === "jamais")).length ?? 0;
   const tuiles: { s: Section; titre: string; sous: string; alerte: number }[] = [
+    { s: "equipe", titre: "Saisies de l'équipe", sous: "Qui a saisi quoi, jour par jour (7 jours)", alerte: 0 },
     { s: "actions", titre: "Plan d'action", sous: actions ? `${ouvertes.length} en cours · ${ouvertes.filter((x) => actionEnRetard(x, a)).length} en retard` : "…",
       alerte: ouvertes.filter((x) => actionEnRetard(x, a) || (x.statut === "ouverte" && !x.echeance)).length },
     { s: "entretien", titre: "Entretien technique", sous: "Condenseurs, hotte, joints, sols, siphons", alerte: aFaire("entretien") },

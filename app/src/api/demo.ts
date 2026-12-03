@@ -491,6 +491,19 @@ export const demoApi: Api = {
     p.releves.sort((x, y) => x.at.localeCompare(y.at)); p.huiles.sort((x, y) => x.at.localeCompare(y.at));
     return attendre(p);
   },
+  saisiesJour: async (jour) => {
+    const p = await demoApi.preuvesJour("demo", jour);
+    const h = (hm: string) => `${jour}T${hm}:00+01:00`;
+    return attendre({ ...p,
+      nettoyages: [
+        { zone: "Cuisine", element: "Plans de travail", photo: null, par: "Julie", at: h("15:10") },
+        { zone: "Cuisine", element: "Sols", photo: "demo/n1.webp", par: "Julie", at: h("15:18") },
+      ],
+      minuteurs: [
+        { type: "refroidissement", plat: "Chili", t_debut: 68, debut_at: h("14:30"), t_fin: 9, fin_at: h("16:05"), conforme: true, action: null, par: "Karim" },
+        { type: "remise_temperature", plat: "Soupe", t_debut: 4, debut_at: h("11:15"), t_fin: 58, fin_at: h("11:55"), conforme: false, action: "Soupe jetée", par: "Mehdi" },
+      ] });
+  },
   siegeCorriger: async (_table, id, motif, valeur) => {
     if (motif.trim().length < 5) throw new Error("Motif obligatoire (5 caractères au moins)");
     correctionsDemo.set(id, { motif: motif.trim(), valeur, par: "Siège (démo)", at: new Date().toISOString() });

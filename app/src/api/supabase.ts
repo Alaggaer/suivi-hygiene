@@ -10,6 +10,19 @@ import { ErreurDefinitive, type Operation } from "../operations";
 type Reponse<T> = { data: T | null; error: { message: string; code?: string } | null; status?: number };
 
 /** Réseau coupé, serveur indisponible, session expirée ou trop de requêtes : on réessaiera. Le reste est définitif. */
+/** Postgres renvoie les numeric en texte : on les remet en nombres. */
+function normaliserPreuves(p: Preuves): Preuves {
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const corr = (c: Correction | null | undefined) => (c ? { ...c, valeur: n(c.valeur) } : null);
+  return {
+    ...p,
+    releves: p.releves.map((r) => ({ ...r, valeur: Number(r.valeur), t_max: Number(r.t_max), correction: corr(r.correction) })),
+    huiles: p.huiles.map((h) => ({ ...h, polaires: n(h.polaires), correction: corr(h.correction) })),
+    livraisons: p.livraisons.map((l) => ({ ...l, t_camion: Number(l.t_camion), t_frais: n(l.t_frais), t_surgele: n(l.t_surgele), correction: corr(l.correction) })),
+    minuteurs: p.minuteurs?.map((m) => ({ ...m, t_debut: Number(m.t_debut), t_fin: n(m.t_fin) })),
+  };
+}
+
 export function estPassager(status: number | undefined): boolean {
   return !status || status >= 500 || status === 401 || status === 408 || status === 429;
 }
@@ -120,17 +133,8 @@ export function supabaseApi(url: string, cleAnon: string): Api {
     async siegeChangerStatut(id, statut, commentaire) {
       verifier(await sb.rpc("siege_changer_statut", { p_anomalie: id, p_statut: statut, p_commentaire: commentaire ?? null }));
     },
-    async preuvesJour(siteId, jour) {
-      const p = ok(await sb.rpc("preuves_jour", { p_site: siteId, p_jour: jour })) as Preuves;
-      const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
-      const corr = (c: Correction | null | undefined) => (c ? { ...c, valeur: n(c.valeur) } : null);
-      return {
-        ...p,
-        releves: p.releves.map((r) => ({ ...r, valeur: Number(r.valeur), t_max: Number(r.t_max), correction: corr(r.correction) })),
-        huiles: p.huiles.map((h) => ({ ...h, polaires: n(h.polaires), correction: corr(h.correction) })),
-        livraisons: p.livraisons.map((l) => ({ ...l, t_camion: Number(l.t_camion), t_frais: n(l.t_frais), t_surgele: n(l.t_surgele), correction: corr(l.correction) })),
-      };
-    },
+    async saisiesJour(jour) { return normaliserPreuves(ok(await sb.rpc("saisies_jour", { p_jour: jour })) as Preuves); },
+    async preuvesJour(siteId, jour) { return normaliserPreuves(ok(await sb.rpc("preuves_jour", { p_site: siteId, p_jour: jour })) as Preuves); },
     async siegeCorriger(table, id, motif, valeur) {
       verifier(await sb.rpc("siege_corriger", { p_table: table, p_id: id, p_motif: motif, p_valeur: valeur }));
     },

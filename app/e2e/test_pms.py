@@ -233,3 +233,29 @@ def test_classeur_siege(page):
     eur.locator("text=Retirer").click()
     eur.locator("text=Confirmer le retrait").click()
     page.wait_for_selector(".cl-doc:has-text('Contrat Eurofins 2026')", state="detached")
+
+
+def test_saisies_equipe_vues_par_le_chef(page):
+    """Retour du pilote de Plaisir : le chef relit les saisies de son équipe (lecture seule, 7 jours)."""
+    ouvrir_pms(page)
+    page.click(".act:has-text(\"Saisies de l'équipe\")")
+    page.wait_for_selector("h1:has-text(\"Saisies de l'équipe\")")
+    page.wait_for_selector(".se-journal li")
+    assert "Aujourd'hui" in page.locator(".se-jours").inner_text()
+    assert page.locator(".se-oubli:has-text('Relevé températures du soir')").count() in (0, 1)
+    hors = page.locator(".se-journal li.bad")
+    assert hors.count() >= 3, "chambre négative, livraison Pomona, remise en température"
+    assert "Chambre froide négative" in hors.first.inner_text() or page.locator(".se-journal li.bad:has-text('Chambre froide négative')").count() == 1
+    assert page.locator(".se-journal li:has-text('Nettoyage')").count() == 2
+    assert page.locator(".se-journal li:has-text('Refroidissement')").count() == 1
+    # Filtre par personne
+    page.click(".se-qui button:has-text('Julie')")
+    assert all("Julie" in t for t in page.locator(".se-journal li").all_inner_texts())
+    # Pas de bouton de correction sur la tablette
+    assert page.locator(".screen button:has-text('Corriger')").count() == 0
+    # Navigation : 7 jours en arrière, pas plus, jamais dans le futur
+    assert page.locator(".se-jours button[aria-label='Jour suivant']").is_disabled()
+    for _ in range(7):
+        page.click(".se-jours button[aria-label='Jour précédent']")
+    page.wait_for_selector(".se-journal li")
+    assert page.locator(".se-jours button[aria-label='Jour précédent']").is_disabled()
