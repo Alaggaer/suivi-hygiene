@@ -526,3 +526,42 @@ tr.corrigee td{background:#fbf7ec}
 .tmr.pret{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
 .tmr.sonne{animation:sonne 1s ease-in-out infinite}
 @keyframes sonne{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
+
+/* Réception guidée (déc. 2026) : une question par écran, gros boutons */
+.rg{gap:16px;max-width:960px;margin:0 auto}
+.rg h1{margin:4px 0 0;font-size:34px}
+.rg-tete{display:flex;align-items:center;gap:14px}
+.rg-tete .back{margin:0}
+.rg-titre{display:flex;align-items:center;gap:8px;font-size:20px;flex:1;color:var(--accent)}
+.rg-etape{color:var(--muted);font-weight:600}
+.rg-progres{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.rg-progres i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.rg-tuiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rg-tuile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:150px;
+  border-radius:18px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.rg-tuile svg{color:var(--accent)}
+.rg-tuile.sel{border:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+.rg-coche{position:absolute;top:10px;right:10px;background:var(--accent);border-radius:50%;padding:3px}
+.rg-tuile .rg-coche{color:#fff}
+.rg-mesures{display:flex;flex-direction:column;gap:10px}
+.rg-mesure{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 20px;border-radius:16px;
+  border:2px dashed var(--line);background:var(--card);text-align:left}
+.rg-mesure b{display:block;font-size:22px}
+.rg-mesure small{color:var(--muted);font-size:15px}
+.rg-mesure strong{font-family:var(--display);font-size:32px;color:var(--accent)}
+.rg-mesure.ok{border:2px solid var(--ok);background:#e1f3e8}
+.rg-mesure.ok strong{color:var(--ok)}
+.rg-mesure.bad{border:2px solid var(--bad);background:#fde5e2}
+.rg-mesure.bad strong{color:var(--bad)}
+.rg-alerte{display:block;font-size:17px;padding:12px 16px}
+.rg-question{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.rg-question>b{font-size:21px}
+.rg-ouinon{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.rg-ouinon .opt.big{min-height:72px;font-size:19px}
+.rg-sous{font-size:21px}
+.rg-decisions .liv-dec{min-height:96px}
+.rg-recap{margin:0;padding-left:20px;font-size:18px;line-height:1.7}
+.rg-reprise{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:14px;border:2px solid var(--warn);background:#fff5e0}
+.rg-reprise span{flex:1}
+.rg .liv-pages .liv-page{width:120px;height:156px}
+@media (max-width:700px){.rg-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rg-ouinon{grid-template-columns:1fr}.rg-decisions{grid-template-columns:1fr}}
