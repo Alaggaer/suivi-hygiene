@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Anomalie, Gravite, Tache } from "../types";
 import { nouvelId, useContexte, useEnregistrer } from "../contexte";
-import { cheminPhoto, REGLES_MINUTEUR, transitionPermise, clotureSiege } from "../logique";
+import { cheminPhoto, MIN, REGLES_MINUTEUR, transitionPermise, clotureSiege } from "../logique";
 import type { Minuteur } from "../minuteurs";
 import { ChampPhoto } from "../ui/Photo";
 import { duree, PaveNumerique, temp, useMaintenant, useToast } from "../ui/outils";
@@ -15,6 +15,9 @@ export function LancerMinuteur({ onFini, lancer }: { onFini: () => void; lancer:
   const [plat, setPlat] = useState<string | null>(null);
   const [tDebut, setTDebut] = useState<number | null>(null);
   const [pave, setPave] = useState(false);
+  // Quand faut-il sonner ? Le temps que met le plat à être prêt (avant l'heure limite : 1 h ou 2 h).
+  const [sonnerieMin, setSonnerieMin] = useState<number | null>(null);
+  const choixSonnerie = type === "refroidissement" ? [30, 45, 60, 90] : [10, 15, 20, 30, 45];
   return (
     <div className="screen">
       <button className="back" onClick={onFini}>← Retour</button>
@@ -27,15 +30,19 @@ export function LancerMinuteur({ onFini, lancer }: { onFini: () => void; lancer:
         <div className="card"><b>Quel plat ?</b>
           <div className="opts" style={{ marginTop: 10 }}>{PLATS.map((p) => <button key={p} className={`opt ${plat === p ? "sel" : ""}`} onClick={() => setPlat(p)}>{p}</button>)}</div>
         </div>
+        <div className="card"><b>Sonnerie dans</b> <span className="hint">le temps habituel pour que le plat soit prêt</span>
+          <div className="opts" style={{ marginTop: 10 }}>{choixSonnerie.map((n) => (
+            <button key={n} className={`opt ${sonnerieMin === n ? "sel" : ""}`} onClick={() => setSonnerieMin(n)}>{n} min</button>))}</div>
+        </div>
         <div className="row"><span className="n">Température de départ</span><span />
           <button className={`val num ${tDebut !== null ? "filled" : ""}`} onClick={() => setPave(true)}>{tDebut !== null ? temp(tDebut) : "Saisir"}</button>
         </div>
       </>}
-      <button className="bigbtn" disabled={!type || !plat || tDebut === null} onClick={() => {
+      <button className="bigbtn" disabled={!type || !plat || tDebut === null || sonnerieMin === null} onClick={() => {
         const r = REGLES_MINUTEUR[type!];
         lancer({
           id: nouvelId(), type: type!, libelle: `${type === "refroidissement" ? "Refroidissement" : "Remise en T°"} · ${plat!.toLowerCase()}`,
-          debut: Date.now(), duree: r.duree, alerte: r.alerte, donnees: { plat, t_debut: tDebut },
+          debut: Date.now(), duree: r.duree, alerte: r.alerte, sonnerie: Math.min(sonnerieMin! * MIN, r.alerte), donnees: { plat, t_debut: tDebut },
         });
         toast("Minuteur lancé");
         onFini();

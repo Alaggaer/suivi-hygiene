@@ -1,3 +1,4 @@
+import { garderEcranAllume, sonner } from "./sonnerie";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Anomalie, Api, Profil, Site, Tache, AlerteProduit } from "./types";
 import type { FileEnvoi } from "./hors-ligne/file";
@@ -180,7 +181,9 @@ export default function App({ api, file }: { api: Api; file: FileEnvoi }) {
         </div>
       )}
       {erreur && profil && <div className="demo" style={{ background: "var(--bad-bg)", color: "var(--bad)" }}>{erreur}</div>}
-      {profil && <Bandeau minuteurs={minuteurs.liste} retirer={minuteurs.retirer} />}
+      {site && (profil && !enVeille
+        ? <Bandeau minuteurs={minuteurs.liste} retirer={minuteurs.retirer} />
+        : <BandeauSansPersonne minuteurs={minuteurs.liste} />)}
       <main id="main">
         {/* Même position dans l'arbre, veille ou non : la saisie cachée garde son état. */}
         <div style={{ display: enVeille ? "none" : "contents" }}>{corps}</div>
@@ -200,11 +203,67 @@ function Synchro({ enLigne, attente, bloquees, onVoir }: { enLigne: boolean; att
 }
 
 /** Minuteurs en cours, visibles sur tous les écrans. Alerte sonore et message au passage des seuils. */
+/**
+ * Sonnerie des minuteurs : partagée entre la barre normale et celle affichée quand personne n'est identifié
+ * (écran « Qui êtes-vous ? » ou veille). Un minuteur doit sonner même si la tablette est restée sans personne.
+ */
+function useSonnerieMinuteurs(minuteurs: Minuteur[], maintenant: number) {
+  const toast = useToast();
+  const prevenus = useRef(new Set<string>());
+  const [sonnent, setSonnent] = useState<string[]>([]);
+  useEffect(() => { void garderEcranAllume(minuteurs.length > 0); }, [minuteurs.length]);
+  useEffect(() => {
+    const nouvelles: string[] = [];
+    for (const m of minuteurs) {
+      const e = etatMinuteur(m, maintenant);
+      if (e !== "encours" && !prevenus.current.has(m.id + e)) {
+        prevenus.current.add(m.id + e);
+        nouvelles.push(m.id);
+        toast(`${m.libelle} : ${e === "pret" ? "c'est l'heure, prenez la température" : e === "depasse" ? "temps limite dépassé" : "heure limite dans quelques minutes"}`);
+      }
+    }
+    const ids = new Set(minuteurs.map((m) => m.id));
+    const actives = [...new Set([...sonnent.filter((id) => ids.has(id)), ...nouvelles])];
+    if (nouvelles.length || actives.length !== sonnent.length) setSonnent(actives);
+    if (nouvelles.length || (actives.length && Math.floor(maintenant / 1000) % 3 === 0)) sonner();
+  }, [maintenant, minuteurs, toast, sonnent]);
+  const couper = (id: string) => setSonnent((s) => s.filter((x) => x !== id));
+  return { sonnent, couper };
+}
+
+function PastilleMinuteur({ m, maintenant, sonne, onToucher }: { m: Minuteur; maintenant: number; sonne: boolean; onToucher: () => void }) {
+  const e = etatMinuteur(m, maintenant), ecoule = maintenant - m.debut, reste = m.duree - ecoule;
+  return (
+    <button className={`tmr ${e === "depasse" ? "bad" : e === "alerte" ? "warn" : e === "pret" ? "pret" : ""} ${sonne ? "sonne" : ""}`} onClick={onToucher}>
+      <b>{sonne ? "🔔 " : ""}{m.libelle}</b>
+      <span className="rest num">{reste < 0 ? `Dépassé de ${duree(reste)}` : `Reste ${duree(reste)}`}</span>
+      <span className="bar"><i style={{ width: `${Math.min(100, (ecoule / m.duree) * 100)}%` }} /></span>
+      <span className="hint" style={{ fontSize: 14 }}>{e === "encours"
+        ? `Sonnerie ${m.sonnerie !== undefined ? `dans ${duree(m.sonnerie - ecoule)}` : "avant l'heure limite"} · objectif ${m.type === "refroidissement" ? "sous +10 °C" : "+63 °C ou plus"}`
+        : "Touchez pour arrêter la sonnerie et saisir la température"}</span>
+    </button>
+  );
+}
+
+/** Personne n'est identifié : les minuteurs restent visibles et sonnent ; la température se saisit après identification. */
+function BandeauSansPersonne({ minuteurs }: { minuteurs: Minuteur[] }) {
+  const maintenant = useMaintenant(1000);
+  const toast = useToast();
+  const { sonnent, couper } = useSonnerieMinuteurs(minuteurs, maintenant);
+  if (!minuteurs.length) return null;
+  return (
+    <div className="timers">
+      {minuteurs.map((m) => <PastilleMinuteur key={m.id} m={m} maintenant={maintenant} sonne={sonnent.includes(m.id)}
+        onToucher={() => { couper(m.id); toast("Identifiez-vous pour saisir la température"); }} />)}
+    </div>
+  );
+}
+
 function Bandeau({ minuteurs, retirer }: { minuteurs: Minuteur[]; retirer: (id: string) => void }) {
   const maintenant = useMaintenant(1000);
   const enregistrer = useEnregistrer();
   const toast = useToast();
-  const prevenus = useRef(new Set<string>());
+  const { sonnent, couper } = useSonnerieMinuteurs(minuteurs, maintenant);
   const [saisie, setSaisie] = useState<Minuteur | null>(null);
   const [nc, setNc] = useState<{ m: Minuteur; tFin: number; ecoule: number } | null>(null);
 
@@ -222,18 +281,8 @@ function Bandeau({ minuteurs, retirer }: { minuteurs: Minuteur[]; retirer: (id: 
     toast(conforme ? `Conforme · ${temp(tFin)} en ${duree(ecoule)}` : "Non conforme : anomalie critique envoyée au siège");
   }
 
-  useEffect(() => {
-    for (const m of minuteurs) {
-      const e = etatMinuteur(m, maintenant);
-      if (e !== "encours" && !prevenus.current.has(m.id + e)) {
-        prevenus.current.add(m.id + e);
-        bip();
-        toast(`${m.libelle} : ${e === "depasse" ? "temps dépassé" : "bientôt l'heure limite"}`);
-      }
-    }
-  }, [maintenant, minuteurs, toast]);
-
   async function terminer(m: Minuteur) {
+    couper(m.id);
     if (m.type !== "rangement") { setSaisie(m); return; }
     retirer(m.id);   // ancien chrono de rangement (plus suivi)
   }
@@ -251,29 +300,9 @@ function Bandeau({ minuteurs, retirer }: { minuteurs: Minuteur[]; retirer: (id: 
         }} />}
       {nc && <FeuilleNonConforme m={nc.m} tFin={nc.tFin} ecoule={nc.ecoule} onFermer={() => setNc(null)}
         onChoix={(a) => { const x = nc; setNc(null); void enregistrerMinuteur(x.m, x.tFin, x.ecoule, false, a); }} />}
-      {minuteurs.map((m) => {
-        const e = etatMinuteur(m, maintenant), ecoule = maintenant - m.debut, reste = m.duree - ecoule;
-        return (
-          <button key={m.id} className={`tmr ${e === "depasse" ? "bad" : e === "alerte" ? "warn" : ""}`} onClick={() => terminer(m)}>
-            <b>{m.libelle}</b>
-            <span className="rest num">{reste < 0 ? `Dépassé de ${duree(reste)}` : `Reste ${duree(reste)}`}</span>
-            <span className="bar"><i style={{ width: `${Math.min(100, (ecoule / m.duree) * 100)}%` }} /></span>
-            <span className="hint" style={{ fontSize: 14 }}>{m.type === "rangement" ? "Touchez quand c'est rangé" : e === "encours" ? `Objectif : ${m.type === "refroidissement" ? "sous +10 °C" : "+63 °C ou plus"}` : "Prendre la température"}</span>
-          </button>
-        );
-      })}
+      {minuteurs.map((m) => <PastilleMinuteur key={m.id} m={m} maintenant={maintenant} sonne={sonnent.includes(m.id)} onToucher={() => terminer(m)} />)}
     </div>
   );
-}
-
-let audio: AudioContext | null = null;
-function bip() {
-  try {
-    audio = audio ?? new AudioContext();
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(audio.destination);
-    o.start(); o.stop(audio.currentTime + 0.25);
-  } catch { /* son indisponible */ }
 }
 
 const LIBELLE_OP: Record<string, string> = {

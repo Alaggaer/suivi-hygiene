@@ -10,15 +10,17 @@ export interface Minuteur {
   libelle: string;
   debut: number;        // ms
   duree: number;        // ms
-  alerte: number;       // ms écoulées avant l'alerte « bientôt »
+  alerte: number;       // ms écoulées avant l'alerte « bientôt » (heure limite proche)
+  sonnerie?: number;    // ms écoulées avant la sonnerie « c'est prêt, prenez la température » (choisie au lancement)
   ref?: string;         // id de la livraison, du plat…
   donnees?: Record<string, unknown>;
 }
-export type EtatMinuteur = "encours" | "alerte" | "depasse";
+export type EtatMinuteur = "encours" | "pret" | "alerte" | "depasse";
 export function etatMinuteur(m: Minuteur, maintenant: number): EtatMinuteur {
   const e = maintenant - m.debut;
   if (e > m.duree) return "depasse";
-  return e >= m.alerte ? "alerte" : "encours";
+  if (e >= m.alerte) return "alerte";
+  return m.sonnerie !== undefined && e >= m.sonnerie ? "pret" : "encours";
 }
 
 const CLE = "suivi-hygiene:minuteurs";

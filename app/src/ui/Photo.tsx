@@ -35,8 +35,8 @@ export function ChampPhoto({ texte, photo, onPhoto, demo }: {
         <b>{texte}</b>
         <div className="hint">{traitement ? "Préparation de la photo…" : photo ? "Photo prise. Vous pouvez la refaire." : "Ouvre l'appareil photo de la tablette."}</div>
       </div>
-      <label htmlFor={id}>{photo ? "Reprendre" : "Prendre la photo"}
-        <input id={id} type="file" accept="image/*" capture="environment" onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ""; }} />
+      <label htmlFor={id} aria-disabled={traitement}>{traitement ? "Préparation…" : photo ? "Reprendre" : "Prendre la photo"}
+        <input id={id} type="file" accept="image/*" capture="environment" disabled={traitement} onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       {demo && <button type="button" className="sim" onClick={simuler}>Simuler</button>}
     </div>

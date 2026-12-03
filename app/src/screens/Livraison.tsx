@@ -180,7 +180,7 @@ function Reception({ four, onAnnuler, onFini }: { four: Fournisseur; onAnnuler: 
         </section>
         <section className="card">
           <h2 className="liv-titre">2 · Bon de livraison</h2>
-          <PagesBL pages={pages} onAjouter={(b) => setPages([...pages, b])} onRetirer={(i) => setPages(pages.filter((_, j) => j !== i))} demo={api.mode === "demo"} />
+          <PagesBL pages={pages} onAjouter={(b) => setPages((p) => [...p, b])} onRetirer={(i) => setPages((p) => p.filter((_, j) => j !== i))} demo={api.mode === "demo"} />
         </section>
       </div>
 

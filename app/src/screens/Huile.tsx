@@ -164,7 +164,7 @@ export function Huile({ tache, onFini, enAttente = [] }: { tache?: Tache; onFini
                 <div className="fix" style={{ borderTopColor: "var(--line)" }}>
                   <button className={`opt ${lang[f.id] === true ? "sel" : ""}`} onClick={() => setLang({ ...lang, [f.id]: true })}>Languette bonne</button>
                   <button className={`opt ${lang[f.id] === false ? "sel bad" : ""}`} onClick={() => setLang({ ...lang, [f.id]: false })}>Languette : à changer</button>
-                  {a && <ChampPhoto texte="Photo de la languette (conseillée)" photo={photos[f.id] ?? null} onPhoto={(b) => setPhotos({ ...photos, [f.id]: b })} demo={demo} />}
+                  {a && <ChampPhoto texte="Photo de la languette (conseillée)" photo={photos[f.id] ?? null} onPhoto={(b) => setPhotos((p) => ({ ...p, [f.id]: b }))} demo={demo} />}
                 </div>
               )}
               {a && (

@@ -521,3 +521,8 @@ tr.corrigee td{background:#fbf7ec}
 .task-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);flex:none;align-self:center}
 .task.faite .task-ico{background:transparent;color:var(--muted)}
 .task.retard .task-ico{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+
+/* Minuteur qui sonne : bien visible, clignote doucement jusqu'à ce qu'on le touche */
+.tmr.pret{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+.tmr.sonne{animation:sonne 1s ease-in-out infinite}
+@keyframes sonne{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}50%{box-shadow:0 0 0 8px transparent}}

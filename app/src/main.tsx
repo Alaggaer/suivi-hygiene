@@ -1,3 +1,4 @@
+import { preparerSon } from "./sonnerie";
 import { surveillerMisesAJour } from "./miseAJour";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,6 +23,7 @@ const file = new FileEnvoi(stockage, api);
 // Demande au navigateur de ne pas effacer les saisies en attente quand l'espace manque.
 if (!demo) navigator.storage?.persist?.().catch(() => {});
 if (!demo) surveillerMisesAJour();
+preparerSon();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
