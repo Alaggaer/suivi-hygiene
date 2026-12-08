@@ -28,6 +28,9 @@ export function Accueil({ taches, anomalies, stocksAFaire = 0, alertes = [], onT
     .sort((a, b) => Date.parse(a.echeance) - Date.parse(b.echeance));
   const principales = taches.filter((t) => t.type !== "nettoyage");
   const liste = trierTaches(principales, maintenant);
+  // Retour de Plaisir : moins de défilement. Les tâches faites tiennent sur une ligne, en bas de la liste.
+  const aFaire = liste.filter((t) => !t.faite_at);
+  const faitesTriees = liste.filter((t) => t.faite_at).sort((a, b) => Date.parse(a.faite_at!) - Date.parse(b.faite_at!));
   const faites = principales.filter((t) => t.faite_at);
   const aLheure = tachesALheure(principales);
   const nettoyageFait = nettoyage.filter((t) => t.faite_at).length;
@@ -40,12 +43,21 @@ export function Accueil({ taches, anomalies, stocksAFaire = 0, alertes = [], onT
           <span>{a.type === "retrait" ? "Vérifiez si vous en avez" : "Vérifiez et réétiquetez"} · avant {hm(a.echeance)}</span>
         </button>
       ))}
+      {/* Retour de Plaisir : les actions en premier, en gros boutons ; le reste dessous, sans défiler. */}
+      <section className="actions actions-haut">
+        <button className="act main" onClick={() => onAller("livraison")}><span className="act-ico"><Ico i={Truck} taille={30} /></span><b>Livraison</b><span>Températures, BL</span></button>
+        <button className="act main" onClick={() => onAller("huile")}><span className="act-ico"><Ico i={Droplet} taille={30} /></span><b>Huile</b><span>Test, filtrage, changement</span></button>
+        <button className="act main" onClick={() => onAller("produit")}><span className="act-ico"><Ico i={ScanLine} taille={30} /></span><b>Traçabilité</b><span>Photo de l'étiquette</span></button>
+        <button className="act alert" onClick={() => onAller("signaler")}><span className="act-ico"><Ico i={TriangleAlert} taille={28} /></span><b>Signaler</b><span>Un problème, une photo</span></button>
+      </section>
+      <div className="home-bas">
       <div className="col-taches">
       <section className="panel">
         <h2><Ico i={ClipboardList} /> À faire aujourd'hui <small>{principales.length - faites.length} restantes</small></h2>
         <div className="tasks">
+          {liste.length > 0 && aFaire.length === 0 && <p className="hint t-ok">Tout est fait pour le moment.</p>}
           {liste.length === 0 && <p className="hint">Aucune tâche prévue aujourd'hui. Le siège paramètre les tâches de chaque restaurant.</p>}
-          {liste.map((t) => {
+          {aFaire.map((t) => {
             const e = etatTache(t, maintenant), d = Date.parse(t.echeance) - maintenant;
             const retard = -d;
             return (
@@ -66,8 +78,21 @@ export function Accueil({ taches, anomalies, stocksAFaire = 0, alertes = [], onT
             );
           })}
         </div>
+        {faitesTriees.length > 0 && (
+          <div className="faites" aria-label="Tâches faites">
+            {faitesTriees.map((t) => (
+              <button key={t.id} className="task faite mini" onClick={() => onTache(t)}>
+                <Ico i={ICONE_TACHE[t.type] ?? ListChecks} taille={18} />
+                <span className="t">{t.titre}</span>
+                <span className="s">{hm(t.faite_at!)}{Date.parse(t.faite_at!) > Date.parse(t.echeance) && ` (+${duree(Date.parse(t.faite_at!) - Date.parse(t.echeance))})`} · {t.faite_par_nom}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <p className="kpi">Aujourd'hui : <b>{aLheure} tâche{aLheure > 1 ? "s" : ""} faite{aLheure > 1 ? "s" : ""} à l'heure</b> sur {principales.length} · indicateur suivi par le siège</p>
       </section>
+      </div>
+      <div className="col-cote">
       {nettoyage.length > 0 && (
         <section className="panel nt-panel" aria-label="Nettoyage du jour">
           <h2><Ico i={Sparkles} /> Nettoyage du jour <small>{nettoyageFait}/{nettoyage.length} zone{nettoyage.length > 1 ? "s" : ""} faite{nettoyage.length > 1 ? "s" : ""}</small></h2>
@@ -84,13 +109,7 @@ export function Accueil({ taches, anomalies, stocksAFaire = 0, alertes = [], onT
           </div>
         </section>
       )}
-      </div>
-      <section className="actions">
-        <button className="act main" onClick={() => onAller("livraison")}><span className="act-ico"><Ico i={Truck} taille={30} /></span><b>Livraison</b><span>Températures, BL, conformité</span></button>
-        <button className="act main" onClick={() => onAller("huile")}><span className="act-ico"><Ico i={Droplet} taille={30} /></span><b>Huile</b><span>Test, filtrage, changement</span></button>
-        <button className="act main large" onClick={() => onAller("produit")}><span className="act-ico"><Ico i={ScanLine} taille={30} /></span><b>Traçabilité produits</b><span>Photo de l'étiquette, puis la famille</span></button>
-        <button className="act alert large" onClick={() => onAller("signaler")}><span className="act-ico"><Ico i={TriangleAlert} taille={28} /></span><b>Signaler</b><span>Un problème, une photo</span></button>
-        <div className="autres" aria-label="Autres">
+      <section className="autres" aria-label="Autres">
           {alertes.length > 0 && (
             <button className="act petit" onClick={() => onAller("alertes")}>
               <Ico i={BellRing} /><b>Alertes produit</b>
@@ -107,8 +126,9 @@ export function Accueil({ taches, anomalies, stocksAFaire = 0, alertes = [], onT
           <button className="act petit" onClick={() => onAller("pms")}><Ico i={FolderLock} /><b>Espace PMS</b></button>
           <button className="act petit" onClick={() => onAller("produits_entretien")}><Ico i={SprayCan} /><b>Produits d'entretien</b></button>
           <button className="act petit discret" onClick={() => onAller("releves")}><Ico i={Thermometer} /><b>Température hors planning</b></button>
-        </div>
       </section>
+      </div>
+      </div>
     </div>
   );
 }

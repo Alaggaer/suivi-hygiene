@@ -8,7 +8,7 @@ def page_bl(page, n=1):
 
 def test_produit_utilise_photo_puis_famille(page):
     connecter(page)
-    page.click(".act:has-text('Traçabilité produits')")
+    page.click(".act:has-text('Traçabilité')")
     assert page.locator("button.opt.big:has-text('Viande')").is_disabled()
     photographier(page)
     page.click("button.opt.big:has-text('Viande')")

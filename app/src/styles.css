@@ -618,3 +618,21 @@ tr.corrigee td{background:#fbf7ec}
   .ctl-table{font-size:10pt}
   .ctl-table tr{break-inside:avoid}
 }
+
+/* Accueil (retour de Plaisir : trop de défilement) : gros boutons d'action en haut, tâches dessous, le reste en bas */
+.home{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.home-bas{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;align-items:start}
+.col-cote{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (max-width:820px){.home-bas{grid-template-columns:1fr}}
+.actions-haut{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.actions-haut .act,.actions-haut .act.main{grid-column:auto;min-height:104px;padding:14px 14px 14px 78px;justify-content:center}
+.actions-haut .act-ico{top:50%;left:14px;transform:translateY(-50%);width:50px;height:50px}
+.actions-haut .act b{font-size:24px;padding-right:0}
+.actions-haut .act span:not(.act-ico){font-size:14px}
+@media (max-width:820px){.actions-haut{grid-template-columns:1fr 1fr}}
+.home .autres{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin-top:0;padding-top:0;border-top:0}
+.faites{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.task.mini{display:flex;align-items:center;gap:10px;padding:6px 10px;border:0;border-radius:8px;background:color-mix(in srgb,var(--ok,#2e7d32) 7%,transparent);color:var(--muted);font-size:15px;grid-template-columns:none}
+.task.mini .t{font-weight:600;font-size:15px;color:var(--ink);flex:1}
+.task.mini .s{font-size:14px}
+.task.mini svg{color:var(--ok,#2e7d32)}
