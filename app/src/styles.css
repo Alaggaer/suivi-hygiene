@@ -636,3 +636,23 @@ tr.corrigee td{background:#fbf7ec}
 .task.mini .t{font-weight:600;font-size:15px;color:var(--ink);flex:1}
 .task.mini .s{font-size:14px}
 .task.mini svg{color:var(--ok,#2e7d32)}
+
+/* Accueil en portrait (tablette de Plaisir) : tout le haut tient sans défiler */
+@media (max-width:820px){
+  .actions-haut{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .actions-haut .act,.actions-haut .act.main{min-height:92px;padding:12px 8px;align-items:center;justify-content:center;text-align:center;gap:6px}
+  .actions-haut .act-ico{position:static;transform:none;width:44px;height:44px}
+  .actions-haut .act b{font-size:19px}
+  .actions-haut .act span:not(.act-ico){display:none}
+  .home .task{padding:9px 12px 9px 0;gap:12px}
+  .home .task .t{font-size:17px}
+  .home .task .s{font-size:14px}
+  .home .task .when{font-size:13px}
+  .home .task .when b{font-size:20px}
+  .home .task-ico{width:40px;height:40px}
+  .home .tasks{gap:7px}
+  .home .panel{padding:12px 14px}
+  .home .panel h2{margin-bottom:8px}
+  .home .kpi{font-size:13px;margin:8px 0 0}
+  .home .nt-zone{padding:8px 12px}
+}
