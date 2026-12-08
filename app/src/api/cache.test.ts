@@ -35,6 +35,9 @@ function faux(): Api & { reseau: boolean } {
     siegeNouveauPin: async () => "", siegeModifierEmploye: async () => {}, tablettes: async () => [], creerTablette: async () => {}, motDePasseTablette: async () => {}, historiqueSite: async () => [], siegeChangerStatut: async () => {}, urlPhoto: async () => "",
     preuvesJour: async () => ({ taches: [], releves: [], huiles: [], livraisons: [], produits: [], anomalies: [] }),
     controlePeriode: async () => [],
+    minuteursDuSite: async () => [],
+    clePushPublique: async () => null,
+    enregistrerPush: async () => {},
     saisiesJour: async () => ({ taches: [], releves: [], huiles: [], livraisons: [], produits: [], anomalies: [] }),
   });
 }

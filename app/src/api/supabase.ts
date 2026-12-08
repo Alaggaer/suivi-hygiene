@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { ClasseurSite, DocumentArchive, TypeDocument, EtatVisites, ActionPlan, AppareilMesure, ControleSite, ModeleControle, PmsGroupe, ElementNettoyage, NettoyageSiege, ProduitEntretien, TacheNettoyage, AlerteProduit, AlerteSiege, Anomalie, AnomalieSiege, Api, Correction, Employe, EnceinteGestion, FournisseurGestion, FriteuseGestion, LivraisonJour, ModeleTache, SiteGestion, StockMort, StockMortSiege, Tablette, Enceinte, Friteuse, EtatRestaurant, JourHistorique, Preuves, EtatFriteuse, Fournisseur, FournisseurNC, LigneSiege, SeuilsHuile, Site, Tache, EtatAlertes } from "../types";
+import type { ClasseurSite, DocumentArchive, TypeDocument, EtatVisites, ActionPlan, AppareilMesure, ControleSite, ModeleControle, PmsGroupe, ElementNettoyage, NettoyageSiege, ProduitEntretien, TacheNettoyage, AlerteProduit, AlerteSiege, Anomalie, AnomalieSiege, Api, Correction, Employe, EnceinteGestion, FournisseurGestion, FriteuseGestion, LivraisonJour, ModeleTache, SiteGestion, StockMort, StockMortSiege, Tablette, Enceinte, Friteuse, EtatRestaurant, JourHistorique, Preuves, EtatFriteuse, Fournisseur, FournisseurNC, LigneSiege, SeuilsHuile, Site, Tache, EtatAlertes, MinuteurDistant } from "../types";
 import { ErreurDefinitive, type Operation } from "../operations";
 
 /**
@@ -133,6 +133,9 @@ export function supabaseApi(url: string, cleAnon: string): Api {
     async siegeChangerStatut(id, statut, commentaire) {
       verifier(await sb.rpc("siege_changer_statut", { p_anomalie: id, p_statut: statut, p_commentaire: commentaire ?? null }));
     },
+    async minuteursDuSite() { return (ok(await sb.rpc("minuteurs_du_site")) ?? []) as MinuteurDistant[]; },
+    async clePushPublique() { return (ok(await sb.rpc("cle_push_publique")) as string | null) ?? null; },
+    async enregistrerPush(endpoint, p256dh, auth) { ok(await sb.rpc("enregistrer_push", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth })); },
     async controlePeriode(debut, fin) {
       const l = ok(await sb.rpc("controle_periode", { p_debut: debut, p_fin: fin })) as { jour: string; preuves: Preuves }[];
       return l.map((j) => ({ jour: j.jour, preuves: normaliserPreuves(j.preuves) }));
@@ -331,6 +334,15 @@ export function supabaseApi(url: string, cleAnon: string): Api {
             id: op.id, site_id, par: op.par, type: op.type_minuteur, plat: op.plat, t_debut: op.t_debut, debut_at: op.debut_at,
             t_fin: op.t_fin, fin_at: op.fin_at, conforme: op.conforme, action: op.action ?? null,
           }]);
+          break;
+        case "minuteur_debut":
+          verifier(await sb.rpc("demarrer_minuteur", {
+            p_id: op.id, p_par: op.par, p_type: op.type_minuteur, p_libelle: op.libelle, p_debut_at: op.debut_at,
+            p_duree_s: op.duree_s, p_alerte_s: op.alerte_s, p_sonnerie_s: op.sonnerie_s ?? null, p_donnees: op.donnees,
+          }));
+          break;
+        case "minuteur_termine":
+          verifier(await sb.rpc("terminer_minuteur", { p_id: op.id }));
           break;
         case "anomalie_statut":
           if (op.preuve) {

@@ -1,3 +1,4 @@
+import { etatNotifications, TEXTE_NOTIFICATIONS } from "../push";
 import { useState } from "react";
 import type { Anomalie, Gravite, Tache } from "../types";
 import { nouvelId, useContexte, useEnregistrer } from "../contexte";
@@ -11,6 +12,7 @@ const PLATS = ["Sauce bolognaise", "Chili", "Riz", "Soupe du jour", "Effiloché 
 /** Lancer un minuteur de refroidissement rapide ou de remise en température. */
 export function LancerMinuteur({ onFini, lancer }: { onFini: () => void; lancer: (m: Minuteur) => void }) {
   const toast = useToast();
+  const notif = etatNotifications();
   const [type, setType] = useState<"refroidissement" | "remise_temperature" | null>(null);
   const [plat, setPlat] = useState<string | null>(null);
   const [tDebut, setTDebut] = useState<number | null>(null);
@@ -47,6 +49,7 @@ export function LancerMinuteur({ onFini, lancer }: { onFini: () => void; lancer:
         toast("Minuteur lancé");
         onFini();
       }}>Lancer le minuteur</button>
+      <p className="hint mn-notif">Le minuteur s'affiche et sonne sur tous les appareils du restaurant. {TEXTE_NOTIFICATIONS[notif]}</p>
       {pave && <PaveNumerique titre="Température de départ" unite="°C" signe={false} onFermer={() => setPave(false)} onValider={(v) => { setTDebut(v); setPave(false); }} />}
     </div>
   );

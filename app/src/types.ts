@@ -296,6 +296,11 @@ export interface Api {
   preuvesJour(siteId: string, jour: string): Promise<Preuves>;
   /** En ligne seulement : le chef voit sur la tablette ce que l'équipe de son site a saisi (7 derniers jours). */
   saisiesJour(jour: string): Promise<Preuves>;
+  /** Minuteurs en cours sur le site (lancés depuis n'importe quel appareil du restaurant). */
+  minuteursDuSite(): Promise<MinuteurDistant[]>;
+  /** Notifications sur cet appareil : clé publique du serveur, puis enregistrement de l'abonnement. */
+  clePushPublique(): Promise<string | null>;
+  enregistrerPush(endpoint: string, p256dh: string, auth: string): Promise<void>;
   /** En ligne seulement : mode contrôle, les preuves du site jour par jour sur une période (93 jours au plus). */
   controlePeriode(debut: string, fin: string): Promise<{ jour: string; preuves: Preuves }[]>;
   /** Le siège corrige une saisie erronée : motif obligatoire, valeur corrigée facultative (absente = saisie annulée). */
@@ -314,4 +319,9 @@ export interface Api {
 export interface EtatAlertes {
   ok: boolean; appels_reussis_1h: number; appels_en_echec_1h: number; dernier_appel_reussi: string | null;
   dernier_echec: string | null; planification_en_echec_1h: number; alertes_non_envoyees: number; alertes_sans_destinataire: number;
+}
+
+export interface MinuteurDistant {
+  id: string; type: "refroidissement" | "remise_temperature"; libelle: string; debut_at: string;
+  duree_s: number; alerte_s: number; sonnerie_s: number | null; donnees: Record<string, unknown>;
 }

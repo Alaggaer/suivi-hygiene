@@ -976,4 +976,41 @@ do $$ declare j jsonb; v_auj date := (now() at time zone 'Europe/Paris')::date; 
   perform controle_periode(v_auj - 92, v_auj);   -- 93 jours : accepté
 end $$;
 reset role; update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
+
+-- minuteurs partagés : lancés sur un appareil, visibles par tous ceux du site, jamais par un autre site ; notifications une seule fois
+reset role; update auth.claims set jwt = '{"app_metadata":{"role":"tablette","site_id":"00000000-0000-0000-0000-000000000001"}}'; set role tablette;
+do $$ declare j jsonb; v_par uuid; begin
+  select id into v_par from profils where site_id = '00000000-0000-0000-0000-000000000001' limit 1;
+  perform demarrer_minuteur('00000000-0000-0000-0000-0000000000a1', v_par, 'remise_temperature', 'Remise en T° · soupe', now() - interval '20 minutes', 3600, 3000, 600, '{"plat":"Soupe","t_debut":4}');
+  perform demarrer_minuteur('00000000-0000-0000-0000-0000000000a1', v_par, 'remise_temperature', 'rejoué', now(), 3600, 3000, 600, '{}');   -- file d'envoi rejouée : sans effet
+  j := minuteurs_du_site();
+  assert jsonb_array_length(j) = 1 and j->0->>'libelle' = 'Remise en T° · soupe', 'visible une fois, sans doublon';
+  begin perform demarrer_minuteur(gen_random_uuid(), v_par, 'refroidissement', 'x', now() + interval '1 hour', 60, 30, null, '{}'); raise exception 'ÉCHEC : début dans le futur'; exception when invalid_parameter_value then null; end;
+  begin perform demarrer_minuteur(gen_random_uuid(), coalesce((select id from profils where site_id = '00000000-0000-0000-0000-000000000002' limit 1), gen_random_uuid()), 'refroidissement', 'x', now(), 60, 30, null, '{}');
+    raise exception 'ÉCHEC : profil d''un autre site'; exception when insufficient_privilege then null; end;
+  begin perform prendre_notifications_minuteurs(); raise exception 'ÉCHEC : notifications appelables par une tablette'; exception when insufficient_privilege then null; end;
+  assert (select count(*) from minuteurs_en_cours) = 0 and (select count(*) from push_abonnements) = 0, 'tables fermées en direct (seules les fonctions y accèdent)';
+  perform enregistrer_push('https://push.exemple/abc', 'cle', 'auth');
+  begin perform enregistrer_push('http://pas-https', 'cle', 'auth'); raise exception 'ÉCHEC : abonnement non https'; exception when invalid_parameter_value then null; end;
+end $$;
+reset role; update auth.claims set jwt = '{"app_metadata":{"role":"tablette","site_id":"00000000-0000-0000-0000-000000000002"}}'; set role tablette;
+do $$ begin
+  assert jsonb_array_length(minuteurs_du_site()) = 0, 'jamais les minuteurs d''un autre site';
+  perform terminer_minuteur('00000000-0000-0000-0000-0000000000a1');   -- sans effet depuis un autre site
+end $$;
+reset role;
+do $$ declare n int; begin
+  assert (select termine_at is null from minuteurs_en_cours where id = '00000000-0000-0000-0000-0000000000a1'), 'un autre site ne peut pas le terminer';
+  select count(*) into n from prendre_notifications_minuteurs();
+  assert n = 1, 'sonnerie due (20 min > 10 min), limite pas encore';
+  select count(*) into n from prendre_notifications_minuteurs();
+  assert n = 0, 'jamais deux fois';
+  assert (select site_id from push_abonnements where endpoint = 'https://push.exemple/abc') = '00000000-0000-0000-0000-000000000001';
+end $$;
+update auth.claims set jwt = '{"app_metadata":{"role":"tablette","site_id":"00000000-0000-0000-0000-000000000001"}}'; set role tablette;
+do $$ begin
+  perform terminer_minuteur('00000000-0000-0000-0000-0000000000a1');
+  assert jsonb_array_length(minuteurs_du_site()) = 0, 'terminé : disparaît de tous les appareils';
+end $$;
+reset role; update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
 \echo TOUS_LES_TESTS_SQL_OK

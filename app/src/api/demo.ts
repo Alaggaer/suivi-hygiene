@@ -491,6 +491,9 @@ export const demoApi: Api = {
     p.releves.sort((x, y) => x.at.localeCompare(y.at)); p.huiles.sort((x, y) => x.at.localeCompare(y.at));
     return attendre(p);
   },
+  minuteursDuSite: async () => [],
+  clePushPublique: async () => null,
+  enregistrerPush: async () => {},
   controlePeriode: async (debut, fin) => {
     const jours: string[] = [];
     for (let d = new Date(`${debut}T12:00:00`); d <= new Date(`${fin}T12:00:00`); d.setDate(d.getDate() + 1)) jours.push(d.toLocaleDateString("sv-SE"));
@@ -661,6 +664,7 @@ export const demoApi: Api = {
         break;
       }
       case "minuteur": nouveau(op.id); break;
+      case "minuteur_debut": case "minuteur_termine": break;   // démo : les minuteurs restent sur l'appareil
       case "anomalie_statut": {
         const a = anomalies.find((x) => x.id === op.anomalie_id);
         const role = profils.find((p) => p.id === op.par)?.role ?? "equipe";

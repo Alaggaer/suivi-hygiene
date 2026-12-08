@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["apple-touch-icon.png"],
+      includeAssets: ["apple-touch-icon.png", "sw-push.js"],
       manifest: {
         name: "Suivi Hygiène",
         short_name: "Hygiène",
@@ -30,6 +30,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,svg,webmanifest}"],
         navigateFallback: "index.html",
+        importScripts: ["sw-push.js"],   // notifications des minuteurs, même écran verrouillé
         runtimeCaching: [{
           urlPattern: ({ url }) => url.origin === "https://fonts.googleapis.com" || url.origin === "https://fonts.gstatic.com",
           handler: "CacheFirst",

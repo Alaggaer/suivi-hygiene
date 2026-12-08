@@ -23,6 +23,7 @@ import { prechargerFiches } from "./fiches";
 import { Produit } from "./screens/Produit";
 import { duree, hm, MIN, PaveNumerique, temp, useInactivite, useMaintenant, useToast } from "./ui/outils";
 import { minuteurConforme } from "./logique";
+import { activerNotifications } from "./push";
 
 type Ecran =
   | { nom: "accueil" } | { nom: "releves"; tache?: Tache } | { nom: "huile"; tache?: Tache }
@@ -74,6 +75,21 @@ export default function App({ api, file }: { api: Api; file: FileEnvoi }) {
     entrees.filter((e) => e.statut === "bloquee").forEach((e) => file.relancer(e.cle));
   }, [entrees, file]);
   const maintenant = useMaintenant(10_000);
+
+  // Minuteurs partagés par le restaurant : chaque appareil du site affiche et fait sonner ceux lancés ailleurs
+  // (la tablette de la cuisine sonne même si le téléphone du chef est verrouillé). Toutes les 30 s, même sans personne identifié.
+  const { synchroniser } = minuteurs;
+  useEffect(() => {
+    if (!site) return;
+    const f = () => { if (navigator.onLine) api.minuteursDuSite().then(synchroniser).catch(() => {}); };
+    f();
+    const i = setInterval(f, 30_000);
+    const vu = () => { if (document.visibilityState === "visible") f(); };
+    document.addEventListener("visibilitychange", vu);
+    return () => { clearInterval(i); document.removeEventListener("visibilitychange", vu); };
+  }, [api, site, synchroniser]);
+  // Appareil déjà autorisé : abonnement rafraîchi au démarrage (sans rien demander).
+  useEffect(() => { if (site && api.mode !== "demo") void activerNotifications(api, false); }, [api, site]);
 
   useEffect(() => { api.estActivee().then(setActivee); }, [api]);
   useEffect(() => {
@@ -146,6 +162,18 @@ export default function App({ api, file }: { api: Api; file: FileEnvoi }) {
   const stocksAFaire = stocksAFaireServeur.filter((id) => !entrees.some((e) => e.statut === "attente" && e.op.type === "stock_mort" && e.op.produit_id === id)).length;
   const alertes = useMemo(() => avecEnAttente(alertesServeur, entrees), [alertesServeur, entrees]);
   const retour = () => { setEcran({ nom: "accueil" }); recharger(); };
+  // Lancement : sur cet appareil tout de suite, puis partagé avec le restaurant (file d'envoi : marche aussi hors ligne).
+  const lancerMinuteur = (m: Minuteur) => {
+    minuteurs.ajouter(m);
+    if (!profil || m.type === "rangement") return;
+    void file.ajouter({
+      type: "minuteur_debut", id: m.id, type_minuteur: m.type, libelle: m.libelle, debut_at: new Date(m.debut).toISOString(),
+      duree_s: Math.round(m.duree / 1000), alerte_s: Math.round(m.alerte / 1000),
+      ...(m.sonnerie ? { sonnerie_s: Math.round(m.sonnerie / 1000) } : {}), donnees: m.donnees ?? {},
+      par: profil.id, par_nom: profil.nom, at_client: new Date().toISOString(),
+    });
+    if (api.mode !== "demo") void activerNotifications(api);   // geste de l'utilisateur : la demande d'autorisation est permise
+  };
   const ouvrirTache = (t: Tache) => {
     if (t.type === "releves") setEcran({ nom: "releves", tache: t });
     else if (t.type === "nettoyage" && t.titre.startsWith("Nettoyage ") && !t.faite_at) setEcran({ nom: "nettoyage", tache: t });
@@ -164,7 +192,7 @@ export default function App({ api, file }: { api: Api; file: FileEnvoi }) {
   else if (ecran.nom === "livraison") corps = <Livraison onFini={retour} enAttente={entrees} />;
   else if (ecran.nom === "produit") corps = <Produit onFini={retour} />;
   else if (ecran.nom === "anomalies") corps = <Anomalies anomalies={anomalies} onRetour={retour} />;
-  else if (ecran.nom === "minuteur") corps = <LancerMinuteur onFini={retour} lancer={minuteurs.ajouter} />;
+  else if (ecran.nom === "minuteur") corps = <LancerMinuteur onFini={retour} lancer={lancerMinuteur} />;
   else if (ecran.nom === "signaler") corps = <Signaler onFini={retour} categorie={ecran.categorie} />;
   else if (ecran.nom === "tache") corps = <TacheSimple tache={ecran.tache} onFini={retour} onProbleme={() => setEcran({ nom: "signaler", categorie: "Propreté" })} />;
   else if (ecran.nom === "nettoyage") corps = <Nettoyage tache={ecran.tache} enAttente={entrees} onFini={retour} onProduits={() => setEcran({ nom: "produits_entretien" })} />;
@@ -292,6 +320,7 @@ function Bandeau({ minuteurs, retirer }: { minuteurs: Minuteur[]; retirer: (id: 
       titre: `${type === "refroidissement" ? "Refroidissement raté" : "Remise en T° ratée"} · ${plat} (${temp(tFin)} après ${duree(ecoule)}) · ${action}`,
     }] });
     retirer(m.id);
+    await enregistrer({ type: "minuteur_termine", id: m.id });   // disparaît des autres appareils du restaurant
     toast(conforme ? `Conforme · ${temp(tFin)} en ${duree(ecoule)}` : "Non conforme : anomalie critique envoyée au siège");
   }
 
@@ -322,7 +351,7 @@ function Bandeau({ minuteurs, retirer }: { minuteurs: Minuteur[]; retirer: (id: 
 const LIBELLE_OP: Record<string, string> = {
   releves: "Relevé de températures", huile: "Mesure de l'huile", anomalies: "Signalement d'anomalie", terminer_tache: "Tâche terminée",
   livraison: "Réception de livraison", livraison_rangee: "Livraison rangée", utilisation: "Traçabilité produit",
-  minuteur: "Refroidissement / remise en température", anomalie_statut: "Suivi d'anomalie",
+  minuteur: "Refroidissement / remise en température", minuteur_debut: "Lancement d'un minuteur", minuteur_termine: "Fin d'un minuteur", anomalie_statut: "Suivi d'anomalie",
   stock_mort: "Vérification de stock mort", reponse_alerte: "Réponse à une alerte produit", nettoyage_fait: "Élément de nettoyage",
   controle_fait: "Contrôle PMS", verification_mesure: "Vérification de sonde", action_planifiee: "Action prévue",
   visite: "Visite ou audit", analyses: "Résultats d'analyses", document_pms: "Document du PMS", document_archive: "Retrait d'un document",

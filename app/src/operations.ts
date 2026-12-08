@@ -48,6 +48,11 @@ export type Operation =
       type: "minuteur"; id: string; type_minuteur: "refroidissement" | "remise_temperature"; plat: string;
       t_debut: number; debut_at: string; t_fin: number; fin_at: string; conforme: boolean; action?: string;
     })
+  | (Base & {
+      type: "minuteur_debut"; id: string; type_minuteur: "refroidissement" | "remise_temperature"; libelle: string;
+      debut_at: string; duree_s: number; alerte_s: number; sonnerie_s?: number; donnees: Record<string, unknown>;
+    })
+  | (Base & { type: "minuteur_termine"; id: string })
   | (Base & { type: "anomalie_statut"; anomalie_id: string; statut: "traitee" | "verifiee"; commentaire?: string; preuve?: string });
 
 export type TypeOperation = Operation["type"];
