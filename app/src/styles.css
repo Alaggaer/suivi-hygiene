@@ -656,3 +656,10 @@ tr.corrigee td{background:#fbf7ec}
   .home .kpi{font-size:13px;margin:8px 0 0}
   .home .nt-zone{padding:8px 12px}
 }
+
+/* Saisies de l'équipe : une rubrique par type de saisie */
+.se-cats{margin:10px 0 4px}
+.se-cats .opt{position:relative}
+.se-cat-ecart{display:inline-block;margin-left:8px;min-width:22px;padding:0 6px;border-radius:11px;background:var(--bad,#c62828);color:#fff;font-size:13px;font-weight:700;line-height:22px;text-align:center}
+.se-rubrique h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.se-rubrique .se-journal li{background:var(--bg,#f6f7f9)}

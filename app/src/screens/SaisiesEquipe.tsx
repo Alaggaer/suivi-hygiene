@@ -45,6 +45,16 @@ export function journal(p: Preuves): Ligne[] {
   return l.sort((a, b) => b.at.localeCompare(a.at));   // le plus récent en haut
 }
 
+/** Retour de Plaisir : une rubrique par type de saisie, comme les chapitres du classeur (plus simple à vérifier, Eurofins compris). */
+export const CATEGORIES: { cle: string; titre: string; quoi: string[] }[] = [
+  { cle: "temp", titre: "Températures", quoi: ["Température"] },
+  { cle: "recep", titre: "Réceptions", quoi: ["Livraison"] },
+  { cle: "traca", titre: "Traçabilité", quoi: ["Traçabilité"] },
+  { cle: "huile", titre: "Huile", quoi: ["Huile"] },
+  { cle: "cuisson", titre: "Refroidissement et remise en T°", quoi: ["Refroidissement", "Remise en température"] },
+  { cle: "nett", titre: "Nettoyage", quoi: ["Nettoyage"] },
+];
+
 export function SaisiesEquipe({ onRetour }: { onRetour: () => void }) {
   const { api } = useContexte();
   const doc = useDocument(api);
@@ -52,6 +62,7 @@ export function SaisiesEquipe({ onRetour }: { onRetour: () => void }) {
   const [p, setP] = useState<Preuves | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [qui, setQui] = useState<string | null>(null);
+  const [cat, setCat] = useState<string | null>(null);
 
   useEffect(() => {
     let fini = false;
@@ -68,6 +79,11 @@ export function SaisiesEquipe({ onRetour }: { onRetour: () => void }) {
     return [...c.entries()].sort((a, b) => b[1] - a[1]);
   }, [lignes]);
   const vues = qui ? lignes.filter((x) => x.par === qui) : lignes;
+  const rubriques = CATEGORIES.map((c) => {
+    const l = vues.filter((x) => c.quoi.includes(x.quoi)).sort((a, b) => a.at.localeCompare(b.at));   // dans l'ordre de la journée
+    return { ...c, lignes: l, ecarts: l.filter((x) => x.bad).length };
+  });
+  const affichees = cat ? rubriques.filter((r) => r.cle === cat) : rubriques;
   const maintenant = new Date();
   const oubliees = p?.taches.filter((t) => !t.faite_at && new Date(t.echeance) < maintenant) ?? [];
   const enRetard = p?.taches.filter((t) => t.faite_at && new Date(t.faite_at) > new Date(t.echeance)) ?? [];
@@ -108,21 +124,35 @@ export function SaisiesEquipe({ onRetour }: { onRetour: () => void }) {
               {personnes.map(([nom, n]) => <button key={nom} className={`opt ${qui === nom ? "sel" : ""}`} onClick={() => setQui(nom)}>{nom} · {n}</button>)}
             </div>
           )}
-          {!vues.length ? <p className="hint">Aucune saisie ce jour-là.</p> : (
-            <ol className="se-journal">
-              {vues.map((x, i) => (
-                <li key={i} className={x.bad ? "bad" : x.enCours ? "encours" : ""}>
-                  <span className="num hint">{heure(x.at)}</span>
-                  <span className="se-txt">
-                    <b>{x.quoi}</b> · {x.detail}
-                    <br /><span className="hint">{x.par}{x.note ? ` · ${x.note}` : ""}</span>
-                  </span>
-                  {x.valeur && <span className={`se-val ${x.bad ? "t-bad" : ""}`}>{x.valeur}</span>}
-                  {x.photo && <button className="opt se-photo" onClick={() => doc.ouvrir(x.photo!, "image/webp")}>Photo</button>}
-                </li>
-              ))}
-            </ol>
-          )}
+          <div className="opts se-cats" role="tablist" aria-label="Rubriques">
+            <button className={`opt ${cat === null ? "sel" : ""}`} onClick={() => setCat(null)}>Toutes · {vues.length}</button>
+            {rubriques.map((r) => (
+              <button key={r.cle} className={`opt ${cat === r.cle ? "sel" : ""}`} onClick={() => setCat(r.cle)}>
+                {r.titre} · {r.lignes.length}{r.ecarts > 0 && <span className="se-cat-ecart" aria-label={`${r.ecarts} hors norme`}>{r.ecarts}</span>}
+              </button>
+            ))}
+          </div>
+          {affichees.map((r) => (
+            <section key={r.cle} className="card se-rubrique">
+              <h3>{r.titre} <span className="hint">· {r.lignes.length} saisie(s){r.ecarts ? "" : r.lignes.length ? " · aucun écart" : ""}</span>
+                {r.ecarts > 0 && <span className="pill bad">{r.ecarts} hors norme</span>}</h3>
+              {!r.lignes.length ? <p className="hint">Aucune saisie ce jour-là.</p> : (
+                <ol className="se-journal">
+                  {r.lignes.map((x, i) => (
+                    <li key={i} className={x.bad ? "bad" : x.enCours ? "encours" : ""}>
+                      <span className="num hint">{heure(x.at)}</span>
+                      <span className="se-txt">
+                        {r.quoi.length > 1 && <><b>{x.quoi}</b> · </>}<b>{x.detail}</b>
+                        <br /><span className="hint">{x.par}{x.note ? ` · ${x.note}` : ""}</span>
+                      </span>
+                      {x.valeur && <span className={`se-val ${x.bad ? "t-bad" : ""}`}>{x.valeur}</span>}
+                      {x.photo && <button className="opt se-photo" onClick={() => doc.ouvrir(x.photo!, "image/webp")}>Photo</button>}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          ))}
           {p.anomalies.length > 0 && (
             <section className="card">
               <b>Signalements du jour</b>

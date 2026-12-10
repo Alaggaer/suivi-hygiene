@@ -246,8 +246,15 @@ def test_saisies_equipe_vues_par_le_chef(page):
     hors = page.locator(".se-journal li.bad")
     assert hors.count() >= 3, "chambre négative, livraison Pomona, remise en température"
     assert "Chambre froide négative" in hors.first.inner_text() or page.locator(".se-journal li.bad:has-text('Chambre froide négative')").count() == 1
-    assert page.locator(".se-journal li:has-text('Nettoyage')").count() == 2
+    assert page.locator(".se-rubrique:has(h3:has-text('Nettoyage')) li").count() == 2
     assert page.locator(".se-journal li:has-text('Refroidissement')").count() == 1
+    # Une rubrique par type de saisie (retour de Plaisir), et on peut n'en afficher qu'une
+    for t in ["Températures", "Réceptions", "Traçabilité", "Huile", "Refroidissement et remise en T°", "Nettoyage"]:
+        assert page.locator(f".se-rubrique h3:has-text('{t}')").count() == 1, t
+    page.click(".se-cats button:has-text('Températures')")
+    assert page.locator(".se-rubrique").count() == 1
+    assert page.locator(".se-rubrique li.bad:has-text('Chambre froide négative')").count() == 1
+    page.click(".se-cats button:has-text('Toutes')")
     # Filtre par personne
     page.click(".se-qui button:has-text('Julie')")
     assert all("Julie" in t for t in page.locator(".se-journal li").all_inner_texts())
