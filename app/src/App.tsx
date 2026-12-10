@@ -24,6 +24,7 @@ import { Produit } from "./screens/Produit";
 import { duree, hm, MIN, PaveNumerique, temp, useInactivite, useMaintenant, useToast } from "./ui/outils";
 import { minuteurConforme } from "./logique";
 import { activerNotifications } from "./push";
+import { deconnecterAppareil } from "./deconnexion";
 
 type Ecran =
   | { nom: "accueil" } | { nom: "releves"; tache?: Tache } | { nom: "huile"; tache?: Tache }
@@ -207,6 +208,7 @@ export default function App({ api, file }: { api: Api; file: FileEnvoi }) {
       <div className="top">
         <span className="site">{siege ? "Siège · Suivi Hygiène" : site ? `${site.nom} · ${site.ville}` : "Suivi Hygiène"}</span>
         {profil && !enVeille && <span className="who">{profil.nom} <button className="chipbtn" onClick={() => { setProfil(null); setEnVeille(false); setEcran({ nom: "accueil" }); }}>Changer d'utilisateur</button></span>}
+        {siege && <button className="chipbtn" onClick={() => void deconnecterAppareil(api)}>Se déconnecter</button>}
         {!siege && <Synchro enLigne={enLigne} attente={etatFile.attente} bloquees={etatFile.bloquees} onVoir={() => { if (!enVeille) setVoirRefusees(true); }} />}
         <span className="clock num">{hm(maintenant)}</span>
       </div>

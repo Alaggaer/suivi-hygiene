@@ -93,6 +93,7 @@ export function supabaseApi(url: string, cleAnon: string): Api {
   return {
     mode: "supabase",
     async estActivee() { return (await compte()) !== null; },
+    async deconnecter() { await sb.auth.signOut({ scope: "local" }); },
     async activer(email, motDePasse) {
       const { error } = await sb.auth.signInWithPassword({ email, password: motDePasse });
       if (error) throw new Error("Identifiants refusés. Vérifiez l'adresse et le mot de passe de la tablette.");

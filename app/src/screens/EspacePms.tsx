@@ -1,9 +1,10 @@
+import { deconnecterAppareil } from "../deconnexion";
 import { useEffect, useState } from "react";
 import type { ClasseurSite, DocumentArchive, DocumentPms, TypeDocument, ActionPlan, AppareilMesure, ControleSite, EtatVisites, MethodeMesure, Profil, RubriqueControle, Visite } from "../types";
 import { EtatEurofins, FormAnalyses, FormVisite, ListeVisites } from "./Visites";
 import { Attendus, FormDocument, ListeArchives, ListeClasseur } from "./Classeur";
 import { useFiche } from "./Nettoyage";
-import { nouvelId, useContexte, useEnregistrer } from "../contexte";
+import { nouvelId, useContexte, useEnregistrer, useFile } from "../contexte";
 import { actionEnRetard, cheminPhoto, clotureSiege, ETAT_CONTROLE, lectureConforme, transitionPermise, BORNES_MESURE, lecturePlausible } from "../logique";
 import { ChampPhoto } from "../ui/Photo";
 import { useToast } from "../ui/outils";
@@ -80,7 +81,35 @@ export function EspacePms({ onFini }: { onFini: () => void }) {
           </button>
         ))}
       </section>
+      <Deconnexion />
     </div>
+  );
+}
+
+/** Déconnecter cet appareil (téléphone d'un chef, tablette à changer…). Réservé au chef et au responsable : il faudra
+ *  l'identifiant et le mot de passe du restaurant pour le reconnecter. Refusé tant que des saisies attendent d'être envoyées. */
+function Deconnexion() {
+  const { api, file } = useContexte();
+  const { etat } = useFile(file);
+  const [ouvert, setOuvert] = useState(false);
+  const [enCours, setEnCours] = useState(false);
+  const enAttente = etat.attente + etat.bloquees;
+  return (
+    <section className="card deco">
+      {!ouvert ? (
+        <button className="lien" onClick={() => setOuvert(true)}>Déconnecter cet appareil</button>
+      ) : (
+        <>
+          <b>Déconnecter cet appareil ?</b>
+          <p className="hint">Pour le reconnecter, il faudra l'identifiant et le mot de passe du restaurant (le siège les a). Les autres appareils du restaurant restent connectés.</p>
+          {enAttente > 0 && <p className="pill bad">{enAttente} saisie(s) pas encore envoyée(s) : elles seraient perdues. Attendez « Tout est envoyé » (réseau rétabli) avant de déconnecter.</p>}
+          <div className="opts">
+            <button className="opt" onClick={() => setOuvert(false)}>Annuler</button>
+            <button className="opt danger" disabled={enAttente > 0 || enCours} onClick={() => { setEnCours(true); void deconnecterAppareil(api); }}>{enCours ? "Déconnexion…" : "Déconnecter"}</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

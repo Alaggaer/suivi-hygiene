@@ -218,6 +218,8 @@ export interface Api {
   mode: "supabase" | "demo";
   estActivee(): Promise<boolean>;
   activer(email: string, motDePasse: string): Promise<void>;
+  /** Déconnecte cet appareil seulement (les autres appareils du même compte restent connectés). */
+  deconnecter(): Promise<void>;
   site(): Promise<Site>;
   profils(): Promise<Profil[]>;
   verifierPin(profilId: string, pin: string): Promise<boolean>;

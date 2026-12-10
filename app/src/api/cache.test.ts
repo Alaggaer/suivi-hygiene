@@ -9,7 +9,7 @@ function faux(): Api & { reseau: boolean } {
   const panne = () => { if (!etat.reseau) throw new TypeError("Failed to fetch"); };
   return Object.assign(etat, {
     mode: "demo" as const,
-    estActivee: async () => true, activer: async () => {},
+    estActivee: async () => true, activer: async () => {}, deconnecter: async () => {},
     site: async () => { panne(); return { id: "s1", nom: "DALLAS", ville: "CHAMBRAY" }; },
     profils: async () => { panne(); return [{ id: "p1", nom: "Karim", role: "chef" as const }]; },
     verifierPin: async (_id: string, pin: string) => { panne(); return pin === "1234"; },

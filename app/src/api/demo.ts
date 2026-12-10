@@ -251,8 +251,9 @@ function horsLigne(): boolean { return typeof window !== "undefined" && (window 
 
 export const demoApi: Api = {
   mode: "demo",
-  estActivee: () => attendre(true),
-  activer: async () => {},
+  estActivee: () => attendre(localStorage.getItem("suivi-hygiene:demo-deconnecte") !== "1"),
+  activer: async () => { localStorage.removeItem("suivi-hygiene:demo-deconnecte"); },
+  deconnecter: async () => { localStorage.setItem("suivi-hygiene:demo-deconnecte", "1"); },
   site: () => attendre({ id: "s1", nom: "DALLAS", ville: "CHAMBRAY" }),
   profils: () => attendre(profils),
   verifierPin: (id, pin) => attendre(PINS[id] === pin),

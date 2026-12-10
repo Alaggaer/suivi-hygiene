@@ -290,3 +290,30 @@ def test_mode_controle_periode_et_pdf(page):
     # PDF : la mise en page d'impression garde le dossier, sans les boutons
     page.emulate_media(media="print")
     assert page.locator(".ctl-pdf").is_hidden() and page.locator(".ctl-entete").is_visible()
+
+
+def test_deconnecter_cet_appareil(page):
+    """Déconnexion manuelle : chef seulement, confirmée, refusée tant qu'une saisie attend d'être envoyée."""
+    from test_semaine2 import saisir
+    connecter(page)
+    page.evaluate("window.__demoHorsLigne = true")
+    page.click("text=Relevé températures du matin")
+    for i, v in enumerate(["2", "-20", "4", "3", "3", "-19"]):
+        saisir(page, page.locator("button.val").nth(i), v)
+    page.click(".screen button.bigbtn:text-is('Valider le relevé')")
+    page.wait_for_selector(".sync.warn:has-text('1 en attente')", timeout=3000)
+    page.click(".act:has-text('Espace PMS')")
+    page.click(".deco button:has-text('Déconnecter cet appareil')")
+    page.wait_for_selector(".deco .pill.bad:has-text('pas encore envoyée')")
+    assert page.locator(".deco button.danger").is_disabled(), "jamais de saisie perdue"
+    page.evaluate("window.__demoHorsLigne = false; window.dispatchEvent(new Event('online'))")
+    page.wait_for_selector(".sync.ok:has-text('Tout est envoyé')", timeout=5000)
+    page.click(".deco button.danger")
+    page.wait_for_selector("h1:has-text('Activer la tablette')")
+
+
+def test_siege_se_deconnecter(page):
+    page.goto("http://localhost:4173/#siege")
+    page.wait_for_selector(".s3-carte")
+    page.click(".top button:has-text('Se déconnecter')")
+    page.wait_for_selector("h1:has-text('Activer la tablette')")

@@ -61,6 +61,11 @@ export function avecCache(api: Api, memoire: Memoire = memoireLocale): Api {
     await api.activer(email, motDePasse);
     memoire.vider?.(PREFIXE);
   };
+  // Déconnexion : rien de ce restaurant ne reste sur l'appareil.
+  enveloppe.deconnecter = async () => {
+    await api.deconnecter();
+    memoire.vider?.(PREFIXE);
+  };
   enveloppe.verifierPin = async (profilId, pin) => {
     const cle = PREFIXE + "pin:" + profilId;
     try {
