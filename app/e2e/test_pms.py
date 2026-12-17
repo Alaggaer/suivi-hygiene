@@ -80,7 +80,7 @@ def test_controle_non_conforme_cree_une_action(page):
 
 def test_sondes_verification_et_ajout(page):
     ouvrir_pms(page)
-    page.click(".act:has-text('Sondes')")
+    page.click(".act:has-text(\"Thermomètres et testeur d'huile\")")
     ir = page.locator(".pa-carte:has-text('infrarouge')")
     assert "Jamais fait" in ir.inner_text()
     ir.locator("button:text-is('Vérifier')").click()
@@ -96,6 +96,31 @@ def test_sondes_verification_et_ajout(page):
     page.fill("input[placeholder^='Ex. Sonde piquante']", "Sonde réserve")
     page.click(".sm-form button:has-text('Ajouter')")
     page.wait_for_selector(".pa-carte:has-text('Sonde réserve'):has-text('Jamais fait')")
+
+
+def test_testeur_huile_verification_annuelle(page):
+    """Retour d'Eurofins : le testeur d'huile se vérifie chaque année (huile de référence ± 2 points, ou certificat)."""
+    ouvrir_pms(page)
+    page.click(".act:has-text(\"Thermomètres et testeur d'huile\")")
+    page.wait_for_selector(".pill.warn:has-text('testeur')")
+    page.click("text=+ Ajouter un appareil")
+    page.click(".sm-form .opt:has-text(\"Testeur d'huile\")")
+    page.fill("input[placeholder='Ex. Testo 270']", "Testo 270")
+    page.click(".sm-form button:has-text('Ajouter')")
+    carte = page.locator(".pa-carte:has-text('Testo 270')")
+    carte.wait_for()
+    assert "Testeur d'huile" in carte.inner_text() and page.locator(".pill.warn:has-text('testeur')").count() == 0
+    carte.locator("button:text-is('Vérifier')").click()
+    methodes = page.locator(".screen > .opts .opt").all_inner_texts()
+    assert methodes == ["Huile de référence", "Certificat d'étalonnage"], "pas de glace fondante pour un testeur d'huile"
+    page.fill("input[placeholder='Ex. 25']", "25")
+    page.fill("input[placeholder='Ex. 24,5']", "27,5")
+    page.wait_for_selector(".pill.bad:has-text('Hors tolérance')")
+    page.fill("input[placeholder='Ex. 24,5']", "26")
+    page.wait_for_selector(".pill.ok:has-text('Dans la tolérance')")
+    photographier(page)
+    page.click(".sm-form button.bigbtn")
+    page.wait_for_selector(".pa-carte:has-text('Testo 270'):has-text('lu 26 % pour 25 %')")
 
 def test_siege_vue_groupe_fiche_et_modeles(page):
     page.goto("http://localhost:4173/#siege")
@@ -280,8 +305,8 @@ def test_mode_controle_periode_et_pdf(page):
     assert temp.locator(".ctl-table tr.bad").count() >= 7, "l'écart de chaque jour"
     temp.locator("button:has-text('Voir toutes les saisies')").click()
     assert temp.locator(".ctl-table tr").count() > temp.locator(".ctl-table tr.bad").count()
-    for t in ["Réception des marchandises", "Lutte contre les nuisibles", "Thermomètres et sondes", "Documents du PMS", "Traçabilité des modifications", "Tâches non faites"]:
-        assert page.locator(f".ctl-chap h3:text-is('{t}')").count() == 1, t
+    for t in ["Réception des marchandises", "Lutte contre les nuisibles", "Thermomètres, sondes et testeur d'huile", "Documents du PMS", "Traçabilité des modifications", "Tâches non faites"]:
+        assert page.locator(f'.ctl-chap h3:text-is("{t}")').count() == 1, t
     assert page.locator(".screen button:has-text('Corriger')").count() == 0
     # Plus de 3 mois : refusé avant même d'appeler le serveur
     page.fill(".ctl-dates input >> nth=0", "2026-01-01")

@@ -5,7 +5,7 @@ import { EtatEurofins, FormAnalyses, FormVisite, ListeVisites } from "./Visites"
 import { Attendus, FormDocument, ListeArchives, ListeClasseur } from "./Classeur";
 import { useFiche } from "./Nettoyage";
 import { nouvelId, useContexte, useEnregistrer, useFile } from "../contexte";
-import { actionEnRetard, cheminPhoto, clotureSiege, ETAT_CONTROLE, lectureConforme, transitionPermise, BORNES_MESURE, lecturePlausible } from "../logique";
+import { actionEnRetard, cheminPhoto, clotureSiege, ETAT_CONTROLE, lectureConforme, transitionPermise, BORNES_MESURE, BORNES_REFERENCE_HUILE, lecturePlausible } from "../logique";
 import { ChampPhoto } from "../ui/Photo";
 import { useToast } from "../ui/outils";
 import { useDocument } from "./AlertesProduit";
@@ -62,7 +62,7 @@ export function EspacePms({ onFini }: { onFini: () => void }) {
       alerte: ouvertes.filter((x) => actionEnRetard(x, a) || (x.statut === "ouverte" && !x.echeance)).length },
     { s: "entretien", titre: "Entretien technique", sous: "Condenseurs, hotte, joints, sols, siphons", alerte: aFaire("entretien") },
     { s: "nuisibles", titre: "Nuisibles (3D)", sous: "Prestataire, appâts, moustiquaires, bas de portes", alerte: aFaire("nuisibles") },
-    { s: "sondes", titre: "Sondes et thermomètres", sous: "Vérification annuelle", alerte: sondes?.filter((x) => x.etat !== "a_jour" && x.etat !== "bientot").length ?? 0 },
+    { s: "sondes", titre: "Thermomètres et testeur d'huile", sous: "Vérification annuelle", alerte: sondes ? (sondes.length ? sondes.filter((x) => x.etat !== "a_jour" && x.etat !== "bientot").length : 1) : 0 },
     { s: "documents", titre: "Documents du PMS", sous: "Plan HACCP, procédures, attestations, contrats",
       alerte: classeur ? classeur.attendus.filter((a) => !a.present).length + classeur.documents.filter((d) => d.etat === "retard").length : 0 },
     { s: "visites", titre: "Visites et analyses", sous: "Eurofins, services officiels, analyses bactériologiques",
@@ -310,11 +310,14 @@ function FormControle({ c, onAnnuler, onValider }: {
 }
 
 /* ---------- Sondes et thermomètres ---------- */
-const METHODES: { cle: MethodeMesure; libelle: string; consigne: string }[] = [
-  { cle: "glace", libelle: "Glace fondante", consigne: "Remplissez un verre de glace pilée, complétez d'eau froide, remuez et attendez 3 minutes. Plongez la sonde au centre sans toucher le fond : elle doit afficher 0 °C (± 0,5)." },
+const LIB_TYPE: Record<AppareilMesure["type"], string> = { sonde: "Sonde", infrarouge: "Thermomètre infrarouge", enregistreur: "Enregistreur", testeur_huile: "Testeur d'huile", autre: "Appareil" };
+const METHODES: { cle: MethodeMesure; libelle: string; consigne: string; huile?: boolean }[] = [
+  { cle: "glace", libelle: "Glace fondante", consigne: "Remplissez un verre de glace pilée, complétez d'eau froide, remuez et attendez 3 minutes. Plongez la sonde au centre sans toucher le fond : elle doit afficher entre −1 et +1 °C." },
   { cle: "ebullition", libelle: "Eau bouillante", consigne: "Plongez la sonde dans l'eau à gros bouillons sans toucher le fond : elle doit afficher 100 °C (± 1)." },
-  { cle: "certificat", libelle: "Certificat d'étalonnage", consigne: "Photographiez le certificat remis par le laboratoire ou le fournisseur." },
+  { cle: "huile_reference", libelle: "Huile de référence", huile: true, consigne: "Chauffez l'huile de référence comme indiqué sur le flacon, plongez le testeur et notez la valeur affichée. Elle doit être à 2 points près de la valeur inscrite sur le flacon." },
+  { cle: "certificat", libelle: "Certificat d'étalonnage", consigne: "Photographiez le certificat remis par le laboratoire ou le fabricant (révision annuelle)." },
 ];
+const methodesPour = (a: AppareilMesure) => METHODES.filter((x) => x.cle === "certificat" || (a.type === "testeur_huile") === !!x.huile);
 
 function Sondes({ sondes, setSondes, onRetour, recharger }: { sondes: AppareilMesure[]; setSondes: (l: AppareilMesure[]) => void; onRetour: () => void; recharger: () => void }) {
   const { api, profil } = useContexte();
@@ -323,22 +326,24 @@ function Sondes({ sondes, setSondes, onRetour, recharger }: { sondes: AppareilMe
   const [ajout, setAjout] = useState(false);
   const [nom, setNom] = useState(""); const [type, setType] = useState<AppareilMesure["type"]>("sonde"); const [numero, setNumero] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
-  if (verifier) return <FormVerification a={verifier} onAnnuler={() => setVerifier(null)} onFait={(conforme, methode, valeur) => {
+  if (verifier) return <FormVerification a={verifier} onAnnuler={() => setVerifier(null)} onFait={(conforme, methode, valeur, reference) => {
     setSondes(sondes.map((x) => (x.id === verifier.id ? { ...x, hors_service: !conforme, etat: conforme ? "a_jour" : "hors_service",
-      dernier: { date: auj(), methode, valeur, conforme, photo: null, document: null, par: profil.nom } } : x)));
+      dernier: { date: auj(), methode, valeur, reference, conforme, photo: null, document: null, par: profil.nom } } : x)));
     setVerifier(null); toast(conforme ? "Appareil conforme" : "Appareil hors tolérance : retiré du service, action ajoutée");
   }} />;
   return (
     <div className="screen">
       <button className="back" onClick={onRetour}>← Espace PMS</button>
-      <h1>Sondes et thermomètres</h1>
-      <p className="hint">Chaque appareil qui sert aux relevés est vérifié au moins une fois par an. Un appareil hors tolérance ne doit plus servir.</p>
-      {!sondes.length && <p className="pill warn">Aucun appareil enregistré : ajoutez vos sondes et thermomètres.</p>}
+      <h1>Thermomètres et testeur d'huile</h1>
+      <p className="hint">Chaque appareil qui sert aux relevés (sondes, thermomètres, testeur d'huile) est vérifié au moins une fois par an. Un appareil hors tolérance ne doit plus servir.</p>
+      {!sondes.length && <p className="pill bad">Aucun appareil enregistré : le contrôle annuel ne peut pas être prouvé. Ajoutez vos sondes, thermomètres et testeur d'huile.</p>}
+      {sondes.length > 0 && !sondes.some((x) => x.type === "testeur_huile") && <p className="pill warn">Vous mesurez l'huile avec un testeur ? Ajoutez-le aussi : il se vérifie chaque année, comme les thermomètres.</p>}
       {sondes.map((a) => (
         <section key={a.id} className={`card pa-carte ${a.hors_service ? "hs" : ""}`}>
           <div className="pa-tete"><b>{a.nom}</b><Etat e={a.etat} /></div>
-          <p className="hint">{{ sonde: "Sonde", infrarouge: "Thermomètre infrarouge", enregistreur: "Enregistreur", autre: "Appareil" }[a.type]}{a.numero && ` n° ${a.numero}`}
-            {a.dernier ? <> · vérifié le {date(a.dernier.date)}{a.dernier.valeur !== null && ` (lu ${a.dernier.valeur} °C)`}</> : " · jamais vérifié"}
+          <p className="hint">{LIB_TYPE[a.type]}{a.numero && ` n° ${a.numero}`}
+            {a.dernier ? <> · vérifié le {date(a.dernier.date)}{a.dernier.valeur !== null && (a.dernier.methode === "huile_reference"
+              ? ` (lu ${a.dernier.valeur} % pour ${a.dernier.reference} %)` : ` (lu ${a.dernier.valeur} °C)`)}{a.dernier.methode === "certificat" && " (certificat)"}</> : " · jamais vérifié"}
             {a.prochaine && !a.hors_service && <> · prochaine avant le <b>{date(a.prochaine)}</b></>}</p>
           {a.hors_service && <p className="pill bad">Hors service : ne plus utiliser pour les relevés</p>}
           <button className="opt sel" onClick={() => setVerifier(a)}>Vérifier</button>
@@ -346,9 +351,9 @@ function Sondes({ sondes, setSondes, onRetour, recharger }: { sondes: AppareilMe
       ))}
       {ajout ? (
         <section className="card sm-form">
-          <label className="champ-bloc">Nom<input className="champ" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. Sonde piquante cuisine" /></label>
-          <div className="opts">{(["sonde", "infrarouge", "enregistreur", "autre"] as const).map((t) => (
-            <button key={t} className={`opt ${type === t ? "sel" : ""}`} onClick={() => setType(t)}>{{ sonde: "Sonde", infrarouge: "Infrarouge", enregistreur: "Enregistreur", autre: "Autre" }[t]}</button>))}</div>
+          <label className="champ-bloc">Nom<input className="champ" value={nom} onChange={(e) => setNom(e.target.value)} placeholder={type === "testeur_huile" ? "Ex. Testo 270" : "Ex. Sonde piquante cuisine"} /></label>
+          <div className="opts">{(["sonde", "infrarouge", "enregistreur", "testeur_huile", "autre"] as const).map((t) => (
+            <button key={t} className={`opt ${type === t ? "sel" : ""}`} onClick={() => setType(t)}>{{ sonde: "Sonde", infrarouge: "Infrarouge", enregistreur: "Enregistreur", testeur_huile: "Testeur d'huile", autre: "Autre" }[t]}</button>))}</div>
           <label className="champ-bloc">N° de série (facultatif)<input className="champ" value={numero} onChange={(e) => setNumero(e.target.value)} /></label>
           {erreur && <p className="pill bad">{erreur}</p>}
           <div className="opts">
@@ -364,29 +369,37 @@ function Sondes({ sondes, setSondes, onRetour, recharger }: { sondes: AppareilMe
   );
 }
 
-function FormVerification({ a, onAnnuler, onFait }: { a: AppareilMesure; onAnnuler: () => void; onFait: (conforme: boolean, m: MethodeMesure, v: number | null) => void }) {
+function FormVerification({ a, onAnnuler, onFait }: { a: AppareilMesure; onAnnuler: () => void; onFait: (conforme: boolean, m: MethodeMesure, v: number | null, ref: number | null) => void }) {
   const { api, site } = useContexte();
   const enregistrer = useEnregistrer();
-  const [m, setM] = useState<MethodeMesure>("glace");
+  const methodes = methodesPour(a);
+  const [m, setM] = useState<MethodeMesure>(methodes[0].cle);
   const [valeur, setValeur] = useState("");
+  const [refTxt, setRefTxt] = useState("");
+  const ref = Number(refTxt.replace(",", "."));
+  const refOk = refTxt.trim() !== "" && Number.isFinite(ref) && ref >= BORNES_REFERENCE_HUILE.min && ref <= BORNES_REFERENCE_HUILE.max;
+  const huile = m === "huile_reference";
+  const unite = huile ? "%" : "°C";
   const [certifOk, setCertifOk] = useState<boolean | null>(null);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const v = Number(valeur.replace(",", "."));
   const saisie = valeur.trim() !== "" && Number.isFinite(v);
   const lisible = saisie && m !== "certificat" && lecturePlausible(m, v);
-  const conforme = m === "certificat" ? certifOk : lisible ? lectureConforme(m, v) : null;
-  const manque = m !== "certificat" && !saisie ? "Saisissez la valeur lue"
-    : m !== "certificat" && !lisible ? `Valeur impossible : entre ${BORNES_MESURE[m].min} et ${BORNES_MESURE[m].max} °C` : m === "certificat" && certifOk === null ? "Certificat conforme ?" : !photo ? "Prenez la photo" : null;
+  const conforme = m === "certificat" ? certifOk : lisible && (!huile || refOk) ? lectureConforme(m, v, huile ? ref : undefined) : null;
+  const manque = huile && !refOk ? "Saisissez la valeur du flacon de référence"
+    : m !== "certificat" && !saisie ? "Saisissez la valeur lue"
+    : m !== "certificat" && !lisible ? `Valeur impossible : entre ${BORNES_MESURE[m].min} et ${BORNES_MESURE[m].max} ${unite}` : m === "certificat" && certifOk === null ? "Certificat conforme ?" : !photo ? "Prenez la photo" : null;
   return (
     <div className="screen">
       <button className="back" onClick={onAnnuler}>← Annuler</button>
       <h1>Vérifier : {a.nom}</h1>
-      <div className="opts">{METHODES.map((x) => <button key={x.cle} className={`opt ${m === x.cle ? "sel" : ""}`} onClick={() => { setM(x.cle); setValeur(""); }}>{x.libelle}</button>)}</div>
+      <div className="opts">{methodes.map((x) => <button key={x.cle} className={`opt ${m === x.cle ? "sel" : ""}`} onClick={() => { setM(x.cle); setValeur(""); setRefTxt(""); }}>{x.libelle}</button>)}</div>
       <p className="sm-consigne">{METHODES.find((x) => x.cle === m)!.consigne}</p>
       <section className="card sm-form">
+        {huile && <label className="champ-bloc">Valeur inscrite sur le flacon de référence (%)<input className="champ" inputMode="decimal" value={refTxt} onChange={(e) => setRefTxt(e.target.value)} placeholder="Ex. 25" /></label>}
         {m !== "certificat" ? (
-          <label className="champ-bloc">Valeur affichée (°C)<input className="champ" inputMode="decimal" value={valeur} onChange={(e) => setValeur(e.target.value)} placeholder={m === "glace" ? "Ex. 0,2" : "Ex. 99,6"} /></label>
+          <label className="champ-bloc">Valeur affichée ({unite})<input className="champ" inputMode="decimal" value={valeur} onChange={(e) => setValeur(e.target.value)} placeholder={m === "glace" ? "Ex. 0,2" : huile ? "Ex. 24,5" : "Ex. 99,6"} /></label>
         ) : (
           <div className="opts">
             <button className={`opt ${certifOk === true ? "sel" : ""}`} onClick={() => setCertifOk(true)}>Certificat conforme</button>
@@ -394,13 +407,13 @@ function FormVerification({ a, onAnnuler, onFait }: { a: AppareilMesure; onAnnul
           </div>
         )}
         {conforme !== null && <p className={`pill ${conforme ? "ok" : "bad"}`}>{conforme ? "Dans la tolérance" : "Hors tolérance : l'appareil sera retiré du service"}</p>}
-        <ChampPhoto texte={m === "certificat" ? "Photo du certificat" : "Photo de l'appareil dans le bain, valeur lisible"} photo={photo} onPhoto={setPhoto} demo={api.mode === "demo"} />
+        <ChampPhoto texte={m === "certificat" ? "Photo du certificat" : huile ? "Photo du testeur dans l'huile de référence, valeur lisible" : "Photo de l'appareil dans le bain, valeur lisible"} photo={photo} onPhoto={setPhoto} demo={api.mode === "demo"} />
         <button className="bigbtn" disabled={!!manque || envoi} onClick={async () => {
           setEnvoi(true);
           const chemin = cheminPhoto(site.id, nouvelId(), Date.now());
-          await enregistrer({ type: "verification_mesure", id: nouvelId(), appareil_id: a.id, methode: m, valeur: m === "certificat" ? undefined : v, conforme: !!conforme, photo: chemin },
+          await enregistrer({ type: "verification_mesure", id: nouvelId(), appareil_id: a.id, methode: m, valeur: m === "certificat" ? undefined : v, ...(huile ? { reference: ref } : {}), conforme: !!conforme, photo: chemin },
             [{ chemin, blob: photo! }]);
-          onFait(!!conforme, m, m === "certificat" ? null : v);
+          onFait(!!conforme, m, m === "certificat" ? null : v, huile ? ref : null);
         }}>{manque ?? "Enregistrer"}</button>
       </section>
     </div>

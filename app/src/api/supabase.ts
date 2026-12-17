@@ -376,7 +376,7 @@ export function supabaseApi(url: string, cleAnon: string): Api {
           break;
         case "verification_mesure":
           await inserer("verifications_mesure", [{ id: op.id, ...commun, appareil_id: op.appareil_id, methode: op.methode, valeur: op.valeur ?? null,
-            conforme: op.conforme, photo: op.photo }]);
+            ...(op.reference !== undefined ? { reference: op.reference } : {}), conforme: op.conforme, photo: op.photo }]);
           break;
         case "action_planifiee":
           verifier(await sb.rpc("planifier_action", { p_anomalie: op.anomalie_id, p_profil: op.par, p_action: op.action, p_echeance: op.echeance, p_responsable: op.responsable_id }));

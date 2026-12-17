@@ -48,10 +48,10 @@ export interface ModeleControle {
   id?: string; rubrique: RubriqueControle; titre: string; methode: string | null; periodicite_mois: number;
   preuve: "aucune" | "photo" | "document"; prestataire: boolean; sites: string[] | null; ordre: number; actif: boolean;
 }
-export type MethodeMesure = "glace" | "ebullition" | "certificat";
+export type MethodeMesure = "glace" | "ebullition" | "huile_reference" | "certificat";
 export interface AppareilMesure {
-  id: string; nom: string; type: "sonde" | "infrarouge" | "enregistreur" | "autre"; numero: string | null; hors_service: boolean;
-  dernier: { date: string; methode: MethodeMesure; valeur: number | null; conforme: boolean; photo: string | null; document: string | null; par: string | null } | null;
+  id: string; nom: string; type: "sonde" | "infrarouge" | "enregistreur" | "testeur_huile" | "autre"; numero: string | null; hors_service: boolean;
+  dernier: { date: string; methode: MethodeMesure; valeur: number | null; reference?: number | null; conforme: boolean; photo: string | null; document: string | null; par: string | null } | null;
   prochaine: string | null; etat: EtatControle;
 }
 export type TypeVisite = "eurofins" | "officielle" | "interne" | "autre";

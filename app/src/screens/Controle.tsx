@@ -145,9 +145,10 @@ export function Controle({ pms, onRetour }: { pms: Pms; onRetour: () => void }) 
           ))}
 
           <section className="card ctl-chap">
-            <h3>Thermomètres et sondes</h3>
+            <h3>Thermomètres, sondes et testeur d'huile</h3>
+            {!pms.sondes.length && <p className="t-bad">Aucun appareil de mesure enregistré : vérification annuelle non prouvée.</p>}
             <ul className="ctl-liste">{pms.sondes.map((s) => (
-              <li key={s.id}>{s.nom}{s.numero ? ` (n° ${s.numero})` : ""} <Etat e={s.hors_service ? "hors_service" : s.etat} /> <span className="hint">· {s.dernier ? `vérifiée le ${dateCourte(s.dernier.date)}${s.dernier.conforme ? "" : " · non conforme"}` : "jamais vérifiée"}</span></li>
+              <li key={s.id}>{s.nom}{s.type === "testeur_huile" ? " (testeur d'huile)" : ""}{s.numero ? ` (n° ${s.numero})` : ""} <Etat e={s.hors_service ? "hors_service" : s.etat} /> <span className="hint">· {s.dernier ? `vérifiée le ${dateCourte(s.dernier.date)}${s.dernier.conforme ? "" : " · non conforme"}` : "jamais vérifiée"}</span></li>
             ))}</ul>
           </section>
 

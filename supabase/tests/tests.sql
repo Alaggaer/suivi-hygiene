@@ -1013,4 +1013,35 @@ do $$ begin
   assert jsonb_array_length(minuteurs_du_site()) = 0, 'terminé : disparaît de tous les appareils';
 end $$;
 reset role; update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
+
+-- testeur d'huile (retour Eurofins) : vérifié à l'huile de référence ± 2 points ; méthodes réservées à chaque type d'appareil
+reset role; update auth.claims set jwt = null;
+do $$ declare s uuid := '00000000-0000-0000-0000-000000000001'; t uuid := '00000000-0000-0000-0000-0000000000b7'; p uuid := '00000000-0000-0000-0000-0000000000a1'; begin
+  insert into appareils_mesure (id, site_id, nom, type) values (t, s, 'Testo 270', 'testeur_huile');
+  insert into verifications_mesure (id, site_id, appareil_id, methode, valeur, reference, conforme, photo, par)
+  values (gen_random_uuid(), s, t, 'huile_reference', 26.5, 25, false, s || '/h.webp', p);
+  assert (select etat from (select x->>'etat' etat, x->>'id' id from jsonb_array_elements(etat_metrologie(s)) x) y where id = t::text) = 'a_jour', '26,5 pour 25 : conforme (± 2)';
+  assert (select (x->'dernier'->>'reference')::numeric from jsonb_array_elements(etat_metrologie(s)) x where x->>'id' = t::text) = 25, 'référence gardée';
+  insert into verifications_mesure (id, site_id, appareil_id, methode, valeur, reference, conforme, photo, par)
+  values (gen_random_uuid(), s, t, 'huile_reference', 28, 25, true, s || '/h2.webp', p);
+  assert (select hors_service from appareils_mesure where id = t), '28 pour 25 : hors service malgré « conforme » envoyé';
+  assert exists (select 1 from anomalies where titre = 'Appareil hors tolérance : Testo 270 (lu 28.0 % au lieu de 25.0 %)'), 'action créée';
+  begin
+    insert into verifications_mesure (id, site_id, appareil_id, methode, valeur, conforme, photo, par) values (gen_random_uuid(), s, t, 'glace', 0, true, s || '/x.webp', p);
+    raise exception 'ÉCHEC : glace fondante sur un testeur d''huile';
+  exception when invalid_parameter_value then null; end;
+  begin
+    insert into verifications_mesure (id, site_id, appareil_id, methode, valeur, reference, conforme, photo, par)
+    values (gen_random_uuid(), s, '00000000-0000-0000-0000-0000000000b1', 'huile_reference', 25, 25, true, s || '/x.webp', p);
+    raise exception 'ÉCHEC : huile de référence sur une sonde';
+  exception when invalid_parameter_value then null; end;
+  begin
+    insert into verifications_mesure (id, site_id, appareil_id, methode, valeur, conforme, photo, par) values (gen_random_uuid(), s, t, 'huile_reference', 25, true, s || '/x.webp', p);
+    raise exception 'ÉCHEC : sans valeur de référence';
+  exception when invalid_parameter_value then null; end;
+  insert into verifications_mesure (id, site_id, appareil_id, methode, conforme, photo, par) values (gen_random_uuid(), s, t, 'certificat', true, s || '/c.webp', p);
+  assert (select not hors_service from appareils_mesure where id = t), 'certificat du fabricant accepté';
+  insert into verifications_mesure (id, site_id, appareil_id, methode, conforme, photo, par) values (gen_random_uuid(), s, '00000000-0000-0000-0000-0000000000b1', 'certificat', true, s || '/c2.webp', p);
+end $$;
+update auth.claims set jwt = '{"app_metadata":{"role":"siege"}}';
 \echo TOUS_LES_TESTS_SQL_OK

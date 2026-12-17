@@ -153,12 +153,12 @@ function FichePms({ api, siteId, nom, onRetour }: { api: Api; siteId: string; no
         {visites && !nouvelleVisite && !analysesDe && <ListeVisites visites={visites.visites} ouvrir={(c) => doc.ouvrir(c, c.endsWith(".pdf") ? "application/pdf" : "image/webp")} onAnalyses={setAnalysesDe} />}
       </section>
       <section className="s3-bloc">
-        <h2>Sondes et thermomètres</h2>
+        <h2>Thermomètres et testeur d'huile</h2>
         {sondes && !sondes.length && <p className="pill bad">Aucun appareil enregistré par le restaurant.</p>}
         <div className="table-scroll"><table className="tbl"><tbody>{(sondes ?? []).map((s) => (
           <tr key={s.id}>
-            <td><b>{s.nom}</b>{s.numero && <span className="hint"> n° {s.numero}</span>}</td>
-            <td>{s.dernier ? <>{date(s.dernier.date)} · {{ glace: "glace fondante", ebullition: "eau bouillante", certificat: "certificat" }[s.dernier.methode]}{s.dernier.valeur !== null && ` · lu ${s.dernier.valeur} °C`}</> : <span className="hint">jamais vérifié</span>}
+            <td><b>{s.nom}</b>{s.type === "testeur_huile" && <span className="hint"> · testeur d'huile</span>}{s.numero && <span className="hint"> n° {s.numero}</span>}</td>
+            <td>{s.dernier ? <>{date(s.dernier.date)} · {{ glace: "glace fondante", ebullition: "eau bouillante", huile_reference: "huile de référence", certificat: "certificat" }[s.dernier.methode]}{s.dernier.valeur !== null && (s.dernier.methode === "huile_reference" ? ` · lu ${s.dernier.valeur} % pour ${s.dernier.reference} %` : ` · lu ${s.dernier.valeur} °C`)}</> : <span className="hint">jamais vérifié</span>}
               {s.dernier?.photo && <> <button className="lien" onClick={() => doc.ouvrir(s.dernier!.photo!, "image/webp")}>photo</button></>}</td>
             <td><Etat e={s.etat} /></td>
           </tr>

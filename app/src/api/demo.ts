@@ -634,10 +634,10 @@ export const demoApi: Api = {
         if (!nouveau(op.id)) break;
         const a = appareilsDemo.find((x) => x.id === op.appareil_id);
         if (!a) break;
-        const conforme = op.methode === "certificat" ? op.conforme : lectureConforme(op.methode, op.valeur ?? NaN);
-        a.dernier = { date: op.at_client.slice(0, 10), methode: op.methode, valeur: op.valeur ?? null, conforme, photo: op.photo, document: null, par: op.par_nom };
+        const conforme = op.methode === "certificat" ? op.conforme : lectureConforme(op.methode, op.valeur ?? NaN, op.reference);
+        a.dernier = { date: op.at_client.slice(0, 10), methode: op.methode, valeur: op.valeur ?? null, reference: op.reference ?? null, conforme, photo: op.photo, document: null, par: op.par_nom };
         a.hors_service = !conforme;
-        if (!conforme) anomalies.unshift({ id: `am-${op.id}`, titre: `Appareil hors tolérance : ${a.nom}${op.valeur !== undefined ? ` (lu ${op.valeur} °C)` : ""}`,
+        if (!conforme) anomalies.unshift({ id: `am-${op.id}`, titre: `Appareil hors tolérance : ${a.nom}${op.valeur !== undefined ? ` (lu ${op.valeur} ${op.methode === "huile_reference" ? "%" : "°C"})` : ""}`,
           categorie: "Métrologie", gravite: "majeure", statut: "ouverte", cree_at: op.at_client, source: "metrologie" });
         break;
       }

@@ -151,12 +151,16 @@ export const ETAT_CONTROLE: Record<string, { libelle: string; classe: string }> 
 
 /** Métrologie : conformité d'une lecture (glace fondante 0 °C ± 0,5 ; eau bouillante 100 °C ± 1), comme le serveur. */
 /** Valeurs plausibles pour une vérification de sonde (les mêmes que le serveur, sinon la saisie serait refusée plus tard). */
-export const BORNES_MESURE = { glace: { min: -20, max: 20 }, ebullition: { min: 80, max: 120 } } as const;
-export const lecturePlausible = (methode: "glace" | "ebullition", v: number) =>
+export const BORNES_MESURE = { glace: { min: -20, max: 20 }, ebullition: { min: 80, max: 120 }, huile_reference: { min: 0, max: 50 } } as const;
+export const BORNES_REFERENCE_HUILE = { min: 1, max: 40 } as const;
+export const TOLERANCE_HUILE = 2;   // points de TPM : précision annoncée des testeurs d'huile
+export const lecturePlausible = (methode: "glace" | "ebullition" | "huile_reference", v: number) =>
   Number.isFinite(v) && v >= BORNES_MESURE[methode].min && v <= BORNES_MESURE[methode].max;
 
-export function lectureConforme(methode: "glace" | "ebullition", valeur: number): boolean {
+export function lectureConforme(methode: "glace" | "ebullition" | "huile_reference", valeur: number, reference?: number): boolean {
   // Classeur du groupe : dans la glace, conforme entre −1 et +1 °C (exclus) ; eau bouillante : 100 °C ± 1.
+  // Testeur d'huile : huile de référence (valeur du flacon) ± 2 points. Comme le serveur.
+  if (methode === "huile_reference") return reference !== undefined && Math.abs(valeur - reference) <= TOLERANCE_HUILE;
   return methode === "glace" ? Math.abs(valeur) < 1 : Math.abs(valeur - 100) <= 1;
 }
 

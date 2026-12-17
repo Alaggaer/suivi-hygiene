@@ -32,7 +32,7 @@ export type Operation =
       quantite?: string; dlc?: string; photo?: string; decision?: "jete" | "transfere" | "a_ecouler"; transfert_vers?: string;
     })
   | (Base & { type: "controle_fait"; id: string; modele_id: string; date_realisation: string; conforme: boolean; observation?: string; prestataire?: string; photo?: string })
-  | (Base & { type: "verification_mesure"; id: string; appareil_id: string; methode: "glace" | "ebullition" | "certificat"; valeur?: number; conforme: boolean; photo: string })
+  | (Base & { type: "verification_mesure"; id: string; appareil_id: string; methode: "glace" | "ebullition" | "huile_reference" | "certificat"; valeur?: number; reference?: number; conforme: boolean; photo: string })
   | (Base & { type: "action_planifiee"; anomalie_id: string; action: string; echeance: string; responsable_id: string | null })
   | (Base & { type: "document_pms"; document: import("./types").DocumentSaisie; fichier: string })
   | (Base & { type: "document_archive"; document_id: string })
